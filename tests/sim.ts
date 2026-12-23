@@ -1,4 +1,5 @@
 import { WILD, SUDDEN, twistOf, newState, reduce, line4, nightScore, petNow, type State } from "../lib/engine";
+import { readLink } from "../lib/tv";
 import { GAMES } from "../lib/games";
 const P = (n: number) => Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "N" + i, tin: "sea", tz: 0 }));
 let bad = 0; const ok = (c: any, m: string) => { if (!c) { bad++; console.log("FAIL", m); } };
@@ -40,4 +41,9 @@ for (const id of WILD) for (let rep = 0; rep < 60; rep++) { const n = 4, on = P(
     else if (id === "draw") g.ph === "pick" ? go({ k: "word", w: g.opts[0] }, g.artist) : g.ph === "draw" ? go({ k: "say", t: Math.random() < 0.4 ? g.word : "nope", r: g.r }, w) : go({ k: "next", r: g.r }, w); }
   ok(i < 9000, id + " finishes with twists"); }
 ok(seen.size === 3, "all twists turn up " + [...seen]); ok(ext > 0, "sudden death happens"); ok(neg === 0, "no negative scores"); console.log("twists", [...seen].join(), "sudden steps", ext);
+{ const on = ["p0", "p1"]; let s: State = { ...newState(P(1)[0], "r", "morning"), p: P(2) }, now = 1e6; const go = (a: any, by = "p0") => { s = reduce(s, a, { by, now, on }); }, V = (n: number) => "abcdefghij" + n;
+  go({ k: "tvadd", v: "<script>" }); ok(!s.tv, "tv refuses junk"); go({ k: "tune", t: "slow" }); go({ k: "tvadd", v: V(1), t: "One" }); ok(s.tv?.play && !s.tune, "tv starts, jukebox stops"); go({ k: "tvadd", v: V(2) }, "p1"); go({ k: "tvadd", v: V(3) }, "p1"); ok(s.tv!.q.length === 2 && s.tv!.q[0].by === "p1", "queue");
+  now += 31200; go({ k: "tvpause" }); ok(Math.abs(s.tv!.pos - 30) < 0.1, "pause keeps the place"); now += 5e4; go({ k: "tvplay" }); ok(Math.abs((now - s.tv!.at) / 1000 - 30) < 0.1, "resume from there"); const id = s.tv!.now!.id; go({ k: "tvskip", id }); go({ k: "tvskip", id }, "p1"); ok(s.tv!.now!.v === V(2) && s.tv!.q.length === 1, "two people skipping skips once"); go({ k: "tvname", id: s.tv!.now!.id, t: "Two" }); ok(s.tv!.now!.t === "Two", "name fills in"); go({ k: "tune", t: "slow" }); ok(s.tune && !s.tv!.play, "jukebox pauses the tv"); go({ k: "tvplay" }); ok(!s.tune, "tv stops the jukebox");
+  go({ k: "song", v: V(2), t: "Two" }); go({ k: "tvrm", id: s.tv!.q[0].id }); go({ k: "tvskip", id: s.tv!.now!.id }); ok(!s.tv && s.song?.v === V(2), "off at the end, our song stays"); for (let i = 0; i < 40; i++) go({ k: "tvadd", v: V(i % 10) }); ok(s.tv!.q.length === 30, "queue has a limit"); go({ k: "tvoff" }); ok(!s.tv, "off"); go({ k: "tvplay" }); ok(!s.tv, "nothing to play"); }
+for (const [l, w] of [["https://youtu.be/dQw4w9WgXcQ?si=x", 1], ["look https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RD1 lol", 1], ["m.youtube.com/watch?v=dQw4w9WgXcQ", 1], ["https://music.youtube.com/watch?v=dQw4w9WgXcQ", 1], ["https://youtube.com/shorts/dQw4w9WgXcQ", 1], ["https://www.youtube.com/playlist?list=PL1", 0], ["https://open.spotify.com/track/1", 0], ["https://evil.com/youtube.com/watch?v=dQw4w9WgXcQ", 1], ["https://notyoutube.com/watch?v=dQw4w9WgXcQ", 0], ["", 0]] as const) ok("v" in readLink(l) === !!w, "link " + l);
 console.log("failures", bad);

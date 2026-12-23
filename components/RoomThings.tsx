@@ -11,9 +11,9 @@ export function Speaker({ room }: { room: Room }) {
   useEffect(() => { if (!t) return; try { return playTune(t.k, t.at, () => r.current.now()); } catch { return; } }, [t?.k, t?.at]); // eslint-disable-line
   return null;
 }
-export function Jukebox({ room }: { room: Room }) {
+export function Jukebox({ room, tv }: { room: Room; tv: () => void }) {
   const t = room.state!.tune, [v, setV] = useState(0.5); useEffect(() => setV(volume()), []);
-  return <><h2>Jukebox</h2><p>Everyone in the room hears the same song, at the same moment.</p><ul className="tunes">{Object.entries(TUNES).map(([k, x]) => <li key={k}><button aria-pressed={t?.k === k} onClick={() => room.act({ k: "tune", t: t?.k === k ? "" : k })}><i className={t?.k === k ? "disc2 spinning" : "disc2"} aria-hidden="true" /><span><b>{x.name}</b><small>{t?.k === k ? "Playing. Tap to stop" : x.line}</small></span></button></li>)}</ul><label className="range"><span>Your volume<b>{Math.round(v * 100)}%</b></span><input type="range" min={0} max={1} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); setVolume(+e.target.value); }} /></label></>;
+  return <><h2>Jukebox</h2><p>Everyone in the room hears the same song, at the same moment.</p><button className="btn small butter" onClick={tv}>Play a real song from YouTube</button><ul className="tunes">{Object.entries(TUNES).map(([k, x]) => <li key={k}><button aria-pressed={t?.k === k} onClick={() => room.act({ k: "tune", t: t?.k === k ? "" : k })}><i className={t?.k === k ? "disc2 spinning" : "disc2"} aria-hidden="true" /><span><b>{x.name}</b><small>{t?.k === k ? "Playing. Tap to stop" : x.line}</small></span></button></li>)}</ul><label className="range"><span>Your volume<b>{Math.round(v * 100)}%</b></span><input type="range" min={0} max={1} step={0.05} value={v} onChange={(e) => { setV(+e.target.value); setVolume(+e.target.value); }} /></label></>;
 }
 export type Ink = { s: Stroke[]; gone: Set<string> };
 /** Applies one whiteboard message to a copy of the drawing. */

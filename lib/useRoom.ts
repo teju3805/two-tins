@@ -11,6 +11,8 @@ const AWAY = 9500, LOST = 10500, FORGET = 60000, MAX = 10;
 
 /** Which of two people who both think they run the room should keep it: more company first, then the newer claim, then a fixed tie-break. */
 const beats = (a: { n: number; term: number; id: string }, b: { n: number; term: number; id: string }) => (a.n !== b.n ? a.n > b.n : a.term !== b.term ? a.term > b.term : a.id < b.id);
+/** Reopening an old room: whatever was on the TV waits at the start. */
+const asleep = (s: State): State => (s.tv ? { ...s, tv: { ...s.tv, play: false, pos: 0 } } : s);
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is full, the room still works */ } };
 
 /** Live connection to a room. One person's device runs the rules; everyone else sends moves and receives the result.
@@ -129,9 +131,9 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
       timers.push(setInterval(hi, 3000), setInterval(() => {
         if (queue.current.length) net.current?.send({ t: "act", sid: sid.current, q: queue.current });
         if (!isHost()) {
-          const s = st.current; if (!upAt) { if (!s && spare && Date.now() - began > 8000) takeOver(spare); return; }
+          const s = st.current; if (!upAt) { if (!s && spare && Date.now() - began > 8000) takeOver(asleep(spare)); return; }
           // Coming back to a room nobody else is in: carry on from the copy we kept.
-          if (!s) { if (spare && Date.now() - upAt > 2600 && !hostSeen) takeOver(spare); return; }
+          if (!s) { if (spare && Date.now() - upAt > 2600 && !hostSeen) takeOver(asleep(spare)); return; }
           const idle = Date.now() - Math.max(hostSeen, upAt); if (idle < LOST) return;
           const next = s.p.map((p) => p.id).filter((i) => i !== s.host && (i === id.current || Date.now() - (seen[i] ?? 0) < AWAY)); setNow(next);
           const turn = next.indexOf(id.current); if (turn >= 0 && idle > LOST + turn * 2600) takeOver(s); return;

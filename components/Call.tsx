@@ -5,6 +5,7 @@ import { Call, EMPTY, MAX_CALL, type CallView } from "@/lib/call";
 import { duck } from "@/lib/juke";
 import type { Msg } from "@/lib/net";
 import type { Room } from "@/lib/useRoom";
+import { TvIcon } from "./Tv";
 import { Tin, TINS } from "./Tin";
 import { twang } from "./Thread";
 
@@ -26,15 +27,15 @@ const ICON = {
 const I = ({ k, off }: { k: keyof typeof ICON; off?: boolean }) => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[k] + (off ? "M4 4l16 16" : "")} /></svg>;
 
 /** Faces and call buttons. It stays at the top of the screen while you play. */
-export function CallTray({ room, kit }: { room: Room; kit: CallKit }) {
+export function CallTray({ room, kit, tv }: { room: Room; kit: CallKit; tv?: () => void }) {
   const { v, call } = kit, s = room.state!, [big, setBig] = useState(""), [ask, setAsk] = useState(false), [touch, setTouch] = useState(false), [blocked, setBlocked] = useState(false), block = useCallback(() => setBlocked(true), []);
   useEffect(() => setTouch(matchMedia("(pointer: coarse)").matches), []); useEffect(() => { if (v.on) setAsk(false); else { setBig(""); setBlocked(false); } }, [v.on]);
   const them = v.others.filter((o) => room.on.includes(o.id)), full = them.length >= MAX_CALL, names = them.map((o) => room.nameOf(o.id)).join(" and ");
   if (!v.on) {
-    if (room.on.length < 2) return null;
+    const extra = tv && <button className="callpill tvp" onClick={tv}><TvIcon />Play a song</button>; if (room.on.length < 2) return extra ? <div className="callask" data-skip="1">{extra}</div> : null;
     return <div className="callask" data-skip="1">{ask || v.busy || v.err ? <motion.div className="callcard" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}><p>{v.busy ? "Your browser may ask for permission. Say yes to be heard." : "Talk while you play. The call goes straight between your devices, and nothing is recorded."}</p>{v.err && <p className="err" role="alert">{v.err}</p>}
       <div className="foot"><button className="btn" disabled={v.busy || full} onClick={() => call.current?.join(true)}><I k="cam" />Video</button><button className="btn butter" disabled={v.busy || full} onClick={() => call.current?.join(false)}><I k="mic" />Voice only</button>{v.err ? <button className="btn quiet" disabled={v.busy || full} onClick={() => call.current?.join(false, true)}>Just listen</button> : null}<button className="link" disabled={v.busy} onClick={() => { setAsk(false); call.current?.clear(); }}>Not now</button></div></motion.div>
-      : <button className={"callpill" + (them.length ? " live" : "")} disabled={full} onClick={() => setAsk(true)}><I k="cam" />{full ? "The call is full" : them.length ? `Join ${names.length > 24 ? `the ${them.length} on the call` : names}` : "Start a call"}</button>}</div>;
+      : <button className={"callpill" + (them.length ? " live" : "")} disabled={full} onClick={() => setAsk(true)}><I k="cam" />{full ? "The call is full" : them.length ? `Join ${names.length > 24 ? `the ${them.length} on the call` : names}` : "Start a call"}</button>}{!(ask || v.busy || v.err) && extra}</div>;
   }
   const tile = (id: string, o: { cam: boolean; mic: boolean; video?: MediaStream; state: string; flip?: boolean }) => { const p = s.p.find((x) => x.id === id), me = id === room.id, name = me ? "You" : p?.name ?? "Someone", talk = v.talking.includes(id), pic = o.cam && o.video && o.state !== "lost";
     return <motion.button layout key={id} className={"face1" + (talk ? " talk" : "") + (big === id ? " big" : "")} style={{ "--c": TINS[p?.tin ?? ""]?.hex ?? "#FFD36E" } as React.CSSProperties} aria-label={`${name}${talk ? ", talking" : ""}${o.mic ? "" : ", muted"}. ${big === id ? "Make smaller" : "Make bigger"}`} onClick={() => setBig(big === id ? "" : id)}>
@@ -43,7 +44,7 @@ export function CallTray({ room, kit }: { room: Room; kit: CallKit }) {
   const lost = v.faces.filter((f) => f.state === "lost").map((f) => room.nameOf(f.id));
   return <section className="calltray" data-skip="1" aria-label="Call"><div className="faces">{tile(room.id, { cam: v.cam, mic: v.mic, video: v.mine, state: "live", flip: !v.back })}{v.faces.map((f) => tile(f.id, f))}</div>
     {v.faces.map((f) => f.audio && <Ear key={f.id} s={f.audio} blocked={block} />)}
-    <div className="callbtns" role="toolbar" aria-label="Call buttons"><button aria-pressed={v.mic} aria-label={v.mic ? "Mute yourself" : "Unmute yourself"} className={v.mic ? "" : "offed"} onClick={() => call.current?.setMic(!v.mic)}><I k="mic" off={!v.mic} /></button><button aria-pressed={v.cam} aria-label={v.cam ? "Turn your camera off" : "Turn your camera on"} className={v.cam ? "" : "offed"} disabled={v.busy} onClick={() => call.current?.setCam(!v.cam)}><I k="cam" off={!v.cam} /></button>{touch && v.cam && <button aria-label="Switch camera" disabled={v.busy} onClick={() => call.current?.setCam(true, !v.back)}><I k="flip" /></button>}<button className="hang" aria-label="Leave the call" onClick={() => { call.current?.leave(); twang(196); }}><I k="end" /></button></div>
+    <div className="callbtns" role="toolbar" aria-label="Call buttons"><button aria-pressed={v.mic} aria-label={v.mic ? "Mute yourself" : "Unmute yourself"} className={v.mic ? "" : "offed"} onClick={() => call.current?.setMic(!v.mic)}><I k="mic" off={!v.mic} /></button><button aria-pressed={v.cam} aria-label={v.cam ? "Turn your camera off" : "Turn your camera on"} className={v.cam ? "" : "offed"} disabled={v.busy} onClick={() => call.current?.setCam(!v.cam)}><I k="cam" off={!v.cam} /></button>{touch && v.cam && <button aria-label="Switch camera" disabled={v.busy} onClick={() => call.current?.setCam(true, !v.back)}><I k="flip" /></button>}{tv && <button aria-label="Play a song on the TV" onClick={tv}><TvIcon /></button>}<button className="hang" aria-label="Leave the call" onClick={() => { call.current?.leave(); twang(196); }}><I k="end" /></button></div>
     <AnimatePresence>{blocked && <motion.button key="b" className="btn small butter" exit={{ opacity: 0 }} onClick={() => { document.querySelectorAll<HTMLAudioElement>("audio[data-call]").forEach((a) => void a.play().catch(() => {})); setBlocked(false); }}>Tap to hear everyone</motion.button>}</AnimatePresence>
     {(v.err || lost.length > 0 || !v.faces.length) && <p className="calln" role="status">{v.err || (lost.length ? `Can't reach ${lost.join(" and ")} directly. If one of you is on mobile data, try Wi-Fi. Still trying.` : them.length ? "Connecting you." : "You're on the call. Waiting for someone to join.")}</p>}
   </section>;

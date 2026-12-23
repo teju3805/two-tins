@@ -10,7 +10,7 @@ export type State = {
   night: Night | null; pet: Pet | null; coins: number; own: { wyr: [string, string][]; truth: string[] };
   v: number; name: string; theme: string; decor: string[]; pack: Pack; p: Player[]; acks: Record<string, { sid: string; n: number }>;
   /** Whose device runs the rules right now, and how many times that has changed hands. */
-  host: string; term: number; tune: { k: string; at: number } | null;
+  host: string; term: number; tune: { k: string; at: number } | null; tv: TvState | null; song: { v: string; t: string } | null;
   /** A game everyone is getting ready for. */
   lineup: { g: GameId; by: string; ready: string[]; wild: boolean; sudden: boolean } | null;
   locked: boolean; allow: string[]; about: string;
@@ -20,7 +20,7 @@ export type Action = { k: string; [x: string]: any };
 export type Ctx = { by: string; now: number; on: string[] };
 
 export const newState = (me: Player, name: string, theme: string): State =>
-  ({ v: 1, host: me.id, term: 1, tune: null, lineup: null, locked: false, allow: [], about: "", name, theme, decor: ["plant", "lamp", "photos", "juke"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
+  ({ v: 1, host: me.id, term: 1, tune: null, tv: null, song: null, lineup: null, locked: false, allow: [], about: "", name, theme, decor: ["plant", "lamp", "photos", "juke"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
 
 export const shuffle = <T,>(a: readonly T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const one = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -120,6 +120,24 @@ const gain = (s: State, g: any, m: Record<string, number>): State => {
   return { ...s, g: { ...g, sc: add(g.sc, all), gain: n }, pts: add(s.pts, all) };
 };
 
+/* ---------- the TV ---------- */
+export type TvItem = { id: string; v: string; t: string; by: string };
+/** `at` is when the video would have started on the room's clock. While paused, `pos` is how far in it stopped. */
+export type TvState = { now: TvItem | null; q: TvItem[]; play: boolean; at: number; pos: number };
+const VID = /^[\w-]{11}$/, LEAD = 1200;
+const halt = (t: TvState, now: number): TvState => (t.play ? { ...t, play: false, pos: Math.max(0, (now - t.at) / 1000) } : t);
+function tvReduce(s: State, a: Action, by: string, now: number): State {
+  const t = s.tv; if (a.k === "tvadd") { if (!VID.test(String(a.v))) return s; const x: TvItem = { id: uid(), v: a.v, t: String(a.t ?? "").slice(0, 90), by }; if (!t?.now) return { ...s, tune: null, tv: { now: x, q: [], play: true, at: now + LEAD, pos: 0 } }; return t.q.length >= 30 ? s : { ...s, tv: { ...t, q: [...t.q, x] } }; }
+  if (!t?.now) return s;
+  if (a.k === "tvplay") return t.play ? s : { ...s, tune: null, tv: { ...t, play: true, at: now - t.pos * 1000 } };
+  if (a.k === "tvpause") return t.play ? { ...s, tv: halt(t, now) } : s;
+  // Every player notices the end at about the same time, so a skip names the song it means.
+  if (a.k === "tvskip") return t.now.id !== a.id ? s : { ...s, tune: t.q[0] ? null : s.tune, tv: t.q[0] ? { now: t.q[0], q: t.q.slice(1), play: true, at: now + LEAD, pos: 0 } : null };
+  if (a.k === "tvname") return t.now.id === a.id && !t.now.t ? { ...s, tv: { ...t, now: { ...t.now, t: String(a.t ?? "").slice(0, 90) } } } : s;
+  if (a.k === "tvrm") return { ...s, tv: { ...t, q: t.q.filter((x) => x.id !== a.id) } };
+  return a.k === "tvoff" ? { ...s, tv: null } : s;
+}
+
 /** The rules. Pure, and only run on the device of whoever is looking after the room; everyone else receives the result. */
 export function reduce(s: State, a: Action, c: Ctx): State {
   const { by, now, on } = c;
@@ -137,7 +155,9 @@ export function reduce(s: State, a: Action, c: Ctx): State {
     const n = reduce({ ...s, lineup: null }, { k: "game", g: l.g, wild: l.wild, sudden: l.sudden }, { ...c, by: l.by }); return n.game ? n : { ...s, lineup: { ...l, ready } };
   }
   if (a.k === "home") return { ...s, lineup: null, game: null, g: null, night: s.night?.done ? null : s.night };
-  if (a.k === "tune") return { ...s, tune: a.t ? { k: String(a.t).slice(0, 12), at: now } : null };
+  if (a.k === "tune") return { ...s, tune: a.t ? { k: String(a.t).slice(0, 12), at: now } : null, tv: a.t && s.tv ? halt(s.tv, now) : s.tv };
+  if (String(a.k).startsWith("tv")) return tvReduce(s, a, by, now);
+  if (a.k === "song") return { ...s, song: a.v && VID.test(a.v) ? { v: a.v, t: String(a.t ?? "").slice(0, 90) } : null };
   if (a.k === "zero") return { ...s, pts: {} };
   if (a.k === "drop") return { ...s, p: s.p.filter((p) => p.id !== a.id) };
   if (a.k === "own") { const t = (x: any) => String(x ?? "").trim().slice(0, 80), o = s.own; if (a.a && a.b && t(a.a) && t(a.b)) return { ...s, own: { ...o, wyr: [...o.wyr, [t(a.a), t(a.b)] as [string, string]].slice(-30) } }; return a.q && t(a.q) ? { ...s, own: { ...o, truth: [...o.truth, t(a.q)].slice(-30) } } : s; }
