@@ -44,8 +44,8 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
   const share = async (b: Blob, c: string) => { const d = small(await fromFile(b), 900, 0.6); room.send({ t: "img", d, c }); setPics((l) => [...l, { k: Date.now(), f: room.id, d, c }]); };
 
   if (room.full) return <Shell leave={leave}><section className="panel"><h2>This room is full.</h2><p>Rooms hold ten people. Someone has to leave first, or you can make another.</p><a className="btn" href="/play">Go to Hangout</a></section></Shell>;
-  if (!s) return <Shell leave={leave}><section className="panel"><h2>Following the string.</h2><p role="status">{room.up ? "Waiting for the person who made this room. They need to have it open, so give them a nudge." : "Getting you connected. If this takes a while, check your internet."}</p></section></Shell>;
-  const alone = room.on.length < 2, link = `${location.origin}/play#${code}`, unread = Math.max(0, total - read), away = room.role === "guest" && !room.on.includes(s.p[0].id);
+  if (!s) return <Shell leave={leave}><section className="panel"><h2>Following the string.</h2><p role="status">{room.up ? "Nobody else is in here right now. Give them a nudge and it opens as soon as one of them is back." : "Getting you connected. If this takes a while, check your internet."}</p></section></Shell>;
+  const alone = room.on.length < 2, link = `${location.origin}/play#${code}`, unread = Math.max(0, total - read), away = room.role === "guest" && !room.on.includes(s.host);
   return (
     <div className={"room" + (s.game ? " playing" : "")}>
       <div ref={shot} className="cap">
@@ -58,7 +58,7 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
         </header>
         <main className="stage">
           {!room.up && <p className="note" role="status">{wasUp.current ? "Lost the connection. Trying again." : "Connecting."}</p>}
-          {room.up && away && <p className="note" role="status">{s.p[0].name} made this room and has stepped away. It carries on when they're back.</p>}
+          {room.up && away && <p className="note" role="status">{room.nameOf(s.host)} has stepped out. Hold on, someone else is taking over.</p>}
           {s.game ? <GameView key={s.game + (s.g.over ? "x" : "")} room={room} /> : s.night?.done ? <NightEnd room={room} /> : alone && s.p.length < 2 ? <Invite link={link} code={code} name={me.name} room={s.name} /> : <Lobby room={room} link={link} />}
         </main>
       </div>

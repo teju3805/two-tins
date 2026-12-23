@@ -9,13 +9,15 @@ export type Pet = { kind: string; name: string; hat: string; xp: number; food: n
 export type State = {
   night: Night | null; pet: Pet | null; coins: number; own: { wyr: [string, string][]; truth: string[] };
   v: number; name: string; theme: string; decor: string[]; pack: Pack; p: Player[]; acks: Record<string, { sid: string; n: number }>;
+  /** Whose device runs the rules right now, and how many times that has changed hands. */
+  host: string; term: number; tune: { k: string; at: number } | null;
   pts: Record<string, number>; chat: Chat[]; game: GameId | null; g: any; used: string[];
 };
 export type Action = { k: string; [x: string]: any };
 export type Ctx = { by: string; now: number; on: string[] };
 
 export const newState = (me: Player, name: string, theme: string): State =>
-  ({ v: 1, name, theme, decor: ["plant", "lamp"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
+  ({ v: 1, host: me.id, term: 1, tune: null, name, theme, decor: ["plant", "lamp"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
 
 export const shuffle = <T,>(a: readonly T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const one = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -90,7 +92,7 @@ function start(id: GameId, s: State, c: Ctx): any {
     case "tod": return { ...base, turn: 0, kind: "", q: "", seen: [] };
     case "wheel": return { ...base, i: -1, spins: 0 };
     case "story": return { ...base, turn: 0, words: [] };
-    case "photo": return { ...base, cam: {}, at: 0, shot: 0 };
+    case "photo": return { ...base, cam: {}, at: 0, shot: 0, n: c.by && s.g?.n > 1 ? s.g.n : 1 };
   }
 }
 
@@ -104,12 +106,13 @@ const need = (g: any, on: string[], ids = g.ids) => ids.filter((i: string) => on
 const finish = (s: State, g: any, best = top(g.sc)): State => ({ ...s, coins: s.coins + 5, g: { ...g, over: true, best }, pts: add(s.pts, Object.fromEntries(best.map((b) => [b, 2]))) });
 const gain = (s: State, g: any, m: Record<string, number>): State => ({ ...s, g: { ...g, sc: add(g.sc, m), gain: m }, pts: add(s.pts, m) });
 
-/** The rules. Pure, and only run on the device of whoever made the room; everyone else receives the result. */
+/** The rules. Pure, and only run on the device of whoever is looking after the room; everyone else receives the result. */
 export function reduce(s: State, a: Action, c: Ctx): State {
   const { by, now, on } = c;
   if (a.k === "chat") return { ...s, chat: [...s.chat, { id: uid(), f: by, t: String(a.t).slice(0, 300) }].slice(-40) };
   if (a.k === "room") return { ...s, theme: a.theme ?? s.theme, decor: a.decor ?? s.decor, name: a.name ? String(a.name).slice(0, 28) : s.name, pack: a.pack ?? s.pack };
   if (a.k === "home") return { ...s, game: null, g: null, night: s.night?.done ? null : s.night };
+  if (a.k === "tune") return { ...s, tune: a.t ? { k: String(a.t).slice(0, 12), at: now } : null };
   if (a.k === "zero") return { ...s, pts: {} };
   if (a.k === "drop") return { ...s, p: s.p.filter((p) => p.id !== a.id) };
   if (a.k === "own") { const t = (x: any) => String(x ?? "").trim().slice(0, 80), o = s.own; if (a.a && a.b && t(a.a) && t(a.b)) return { ...s, own: { ...o, wyr: [...o.wyr, [t(a.a), t(a.b)] as [string, string]].slice(-30) } }; return a.q && t(a.q) ? { ...s, own: { ...o, truth: [...o.truth, t(a.q)].slice(-30) } } : s; }
@@ -265,6 +268,7 @@ export function reduce(s: State, a: Action, c: Ctx): State {
   }
   if (s.game === "photo") {
     if (a.k === "cam") return setG({ cam: { ...g.cam, [by]: a.v } });
+    if (a.k === "poses" && [1, 3, 4].includes(a.n)) return setG({ n: a.n });
     if (a.k === "shoot") return setG({ at: now + 5 * S, shot: g.shot + 1 });
   }
   return s;
