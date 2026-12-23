@@ -11,6 +11,10 @@ export async function savePhoto(blob: Blob, album: Album, caption = "") { await 
 export function download(blob: Blob, name = "two-tins") { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = `${name}-${new Date().toISOString().slice(0, 10)}.${blob.type === "image/jpeg" ? "jpg" : "png"}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
 
 export type Ev = "played" | "won" | "photo" | "answered" | "dare" | "chat" | "room" | "trivia" | "night" | "duo" | "group";
+/** Finished Game Nights, kept on this device. */
+export type PastNight = { id: string; at: number; room: string; games: string[]; rows: { name: string; n: number }[]; win: string };
+export const nights = (): PastNight[] => { try { return JSON.parse(localStorage.getItem("tt:nights") || "[]"); } catch { return []; } };
+export const saveNight = (n: PastNight) => localStorage.setItem("tt:nights", JSON.stringify([n, ...nights().filter((x) => x.id !== n.id)].slice(0, 20)));
 type Stats = { all: Partial<Record<Ev, number>>; day: string; today: Partial<Record<Ev, number>>; streak: number; last: string };
 const dayOf = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const blank = (): Stats => ({ all: {}, day: dayOf(), today: {}, streak: 0, last: "" });

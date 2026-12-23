@@ -61,6 +61,14 @@ export const EMOJI: [string, string, string][] = [
   ["🦁👑", "lion king|the lion king", "a film"], ["🚢🧊💔", "titanic", "a film"], ["🕷️🧍", "spiderman|spider man", "a film"], ["🔍🐠", "finding nemo", "a film"], ["🧸🚀🤠", "toy story", "a film"], ["🏠🎈👴", "up", "a film"], ["🦖🏝️", "jurassic park", "a film"],
   ["☕🫖🌧️", "chai|tea", "a mood"], ["🥔🛋️", "couch potato", "a phrase"], ["🔥🦊", "firefox", "an app"], ["🌙🚶", "moonwalk", "a move"], ["🧠⛈️", "brainstorm", "a phrase"], ["🐝🏠", "beehive", "a thing"], ["👑🏏", "king of cricket|virat kohli|kohli", "a personality"], ["⭐🐟", "starfish", "an animal"], ["🌊🐴", "seahorse", "an animal"],
 ];
+/** Films, described badly. Answers can have alternatives, split by |. */
+export const FILMS: [string, string][] = [
+  ["A rich man and a poor woman meet on a boat. It goes badly for the boat.", "titanic"], ["A clownfish father has serious separation anxiety.", "finding nemo"], ["A theme park ignores every safety rule about lizards.", "jurassic park"], ["Toys panic whenever a child leaves the room.", "toy story"],
+  ["A lion cub avoids responsibility by eating bugs.", "lion king|the lion king"], ["An old man moves house without calling a moving company.", "up"], ["A rat pulls a man's hair until dinner is good.", "ratatouille"], ["Two sisters have a cold family argument.", "frozen"],
+  ["An engineer student tells everyone that all is well.", "3 idiots|three idiots"], ["A father trains his daughters to wrestle, whether they like it or not.", "dangal"], ["A village settles its tax bill with a cricket match.", "lagaan"], ["A man asks who killed someone for an entire sequel.", "baahubali|bahubali"],
+  ["A boy goes to a school with terrible health and safety and a hat that sorts people.", "harry potter"], ["A robot tidies up alone for 700 years, then falls in love.", "wall e|walle"], ["A chocolate factory tour loses most of its children.", "charlie and the chocolate factory|willy wonka"], ["A panda gets a job he has no experience for.", "kung fu panda"], ["A very tall ape visits New York and hates it.", "king kong"], ["A man lives the same day until he becomes nicer.", "groundhog day"],
+];
+export const PAIRS = ["🍓", "🌙", "🐸", "☂️", "🎈", "🍄", "🐚", "🪴", "🧁", "⛵", "🦆", "🍋"];
 export const SCRAMBLE = "blanket,window,journey,monsoon,lantern,picture,holiday,kitchen,whisper,garden,balcony,station,rainbow,pillow,letter,evening,mountain,festival,bicycle,harbour,weekend,notebook,sunrise,umbrella".split(",");
 export const WRONG = ["Why do cats stare at walls?", "What is the moon made of?", "Why did the chicken really cross the road?", "What does the red button on the remote do?", "How were mountains made?", "Why do we have eyebrows?", "What is inside a black hole?", "What do teachers do in the staff room?", "Why is the sea salty?", "What does Wi-Fi stand for?", "Who invented Mondays?", "Why do socks go missing?", "What are clouds for?", "How do planes stay up?"];
 export const IMPOSTER: [string, string[]][] = [

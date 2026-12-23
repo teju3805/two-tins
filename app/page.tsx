@@ -10,7 +10,7 @@ const STORY: { bg: string; ink?: string; h: string; p: string; go?: "both" | "on
   { bg: "#C9DCE6", h: "Different places. Same chaos.", p: "Your people are just one room away. Play games, take pictures, make memories and hang out together.", go: "both" },
   { bg: "#4A6670", ink: "#F5F8F6", h: "They're over there.", p: "Another city, another time zone. In your room, everyone's own local time sits right under their name." },
   { bg: "#D8D3E8", h: "One string.", p: "Make a room and send the link. Up to ten people tap it and they're in, with no download and no account." },
-  { bg: "#EFD3CF", h: "Know your people.", p: "Eighteen games, from quizzes about each other to Imposter, Would You Rather and Connect Four." },
+  { bg: "#EFD3CF", h: "Know your people.", p: "Twenty-two games, from quizzes about each other to Imposter and Connect Four. String a few together for a Game Night." },
   { bg: "#F7F8F4", h: "Draw badly.", p: "Every wobbly line shows up on their screen as you draw it. Then take a picture together in the photobooth." },
   { bg: "#BFD8C9", h: "Same brain.", p: "Each say a word, then find the one in between. Keep the best moments in Memories." },
   { bg: "#4A6670", ink: "#F5F8F6", h: "Pull the string.", p: "It takes one link.", go: "one" },

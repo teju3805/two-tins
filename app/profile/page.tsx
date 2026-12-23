@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Tin, TINS } from "@/components/Tin";
 import { friends, oops, saveStats, sb, useMe, type Friend, type Prof } from "@/lib/sb";
-import { BADGES, stats } from "@/lib/store";
+import { BADGES, nights, stats, type PastNight } from "@/lib/store";
 
 export default function Profile() {
-  const { session, prof, reload } = useMe(), [s, setS] = useState<ReturnType<typeof stats> | null>(null); useEffect(() => setS(stats()), []);
+  const { session, prof, reload } = useMe(), [s, setS] = useState<ReturnType<typeof stats> | null>(null); const [past, setPast] = useState<PastNight[]>([]); useEffect(() => { setS(stats()); setPast(nights()); }, []);
   useEffect(() => { if (prof) void saveStats(prof.id); }, [prof]);
   return <main className="page profile">{session === undefined ? <p role="status">Finding you.</p> : !session ? <Door /> : !prof ? <Name id={session.user.id} hint={session.user.user_metadata?.username ?? ""} done={reload} /> : <><Card prof={prof} reload={reload} /><Friends me={prof} /><Capsules me={prof} /></>}
-    {s && <section><h2>How you've been playing</h2><dl className="nums"><div><dt>Games finished</dt><dd>{s.all.played ?? 0}</dd></div><div><dt>Won</dt><dd>{s.all.won ?? 0}</dd></div><div><dt>Pictures saved</dt><dd>{s.all.photo ?? 0}</dd></div><div><dt>Day streak</dt><dd>{s.streak}</dd></div></dl><ul className="badges">{BADGES.map((b) => { const n = Math.min(b.n, s.all[b.e] ?? 0); return <li key={b.t} className={n >= b.n ? "won" : ""}><b>{b.t}</b><span>{b.d}</span><small>{n >= b.n ? "Earned" : `${n} of ${b.n}`}</small></li>; })}</ul></section>}</main>;
+    {s && <section><h2>How you've been playing</h2><dl className="nums"><div><dt>Games finished</dt><dd>{s.all.played ?? 0}</dd></div><div><dt>Won</dt><dd>{s.all.won ?? 0}</dd></div><div><dt>Pictures saved</dt><dd>{s.all.photo ?? 0}</dd></div><div><dt>Day streak</dt><dd>{s.streak}</dd></div></dl><ul className="badges">{BADGES.map((b) => { const n = Math.min(b.n, s.all[b.e] ?? 0); return <li key={b.t} className={n >= b.n ? "won" : ""}><b>{b.t}</b><span>{b.d}</span><small>{n >= b.n ? "Earned" : `${n} of ${b.n}`}</small></li>; })}</ul>{past.length > 0 && <><h2 className="gap">Past game nights</h2><ul className="rows">{past.map((n) => <li key={n.id}><span><b>{n.win || "Nobody"}</b> won in {n.room}<br /><small>{n.rows.map((r) => `${r.name} ${r.n}`).join(", ")}</small></span><small>{new Date(n.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</small></li>)}</ul></>}</section>}</main>;
 }
 function Door() {
   const [up, setUp] = useState(true), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [user, setUser] = useState(""), [err, setErr] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);

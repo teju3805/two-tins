@@ -12,6 +12,10 @@ import type { State } from "@/lib/engine";
 import { useRoom, type Profile, type Room } from "@/lib/useRoom";
 import { download, savePhoto, track } from "@/lib/store";
 import { fromFile, small } from "@/lib/booth";
+import { petNow } from "@/lib/engine";
+import { PetArt, PetBox } from "./Pet";
+import { NightEnd, NightSetup } from "./Night";
+import { OwnQuestions } from "./MoreGames";
 import { friends, sb, useMe, type Friend } from "@/lib/sb";
 
 export const THEMES: Record<string, { name: string; wall: string; floor: string }> = { morning: { name: "Morning", wall: "#DDE9E4", floor: "#C7D8CF" }, seaside: { name: "Seaside", wall: "#C9DCE6", floor: "#EADFC2" }, library: { name: "Library", wall: "#D8D3E8", floor: "#BDB4D2" }, bakery: { name: "Bakery", wall: "#F3E6BF", floor: "#E2CFA0" }, blush: { name: "Sunset", wall: "#EFD3CF", floor: "#DDB8B2" }, night: { name: "Late night", wall: "#4A6670", floor: "#38505A" } };
@@ -42,12 +46,13 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
           <Decor decor={s.decor} sky={skyOf(-new Date().getTimezoneOffset(), now)} />
           <div className="bar"><button data-skip onClick={leave}>Leave</button><b>{s.name}</b><button data-skip aria-pressed={!mute} onClick={() => { const m = !mute; setMute(m); if (m) localStorage.setItem("tt:mute", "1"); else { localStorage.removeItem("tt:mute"); twang(330); } }}>Sound {mute ? "off" : "on"}</button></div>
           <ul className="shelf">{s.p.map((p, i) => { const here = room.on.includes(p.id); return <motion.li layout key={p.id} className={here ? "" : "gone"}><div><Tin tin={p.tin} mood={here ? moodOf(s, p.id) : "sleep"} knot={i === 0 && s.p.length > 1 ? "r" : i > 0 && i === s.p.length - 1 ? "l" : undefined} /><AnimatePresence>{pops.filter((x) => x.f === p.id).map((x) => <motion.span key={x.k} className="pop" initial={{ y: 0, scale: 0.4, opacity: 1 }} animate={{ y: -80, scale: 1.2, x: ((x.k * 60) % 60) - 30 }} exit={{ opacity: 0 }} transition={{ duration: 1.4, ease: "easeOut" }}>{x.e}</motion.span>)}</AnimatePresence></div><p><b>{p.name}</b><small>{localTime(p.tz, now)}</small></p></motion.li>; })}</ul>
+          {s.pet && <button className="petspot" data-pet aria-label={`Look after ${s.pet.name}`} onClick={() => setPanel("room")}><PetArt kind={s.pet.kind} hat={s.pet.hat} sad={petNow(s.pet, now).food < 25} hop={s.pet.xp} /></button>}
           {s.p.length > 1 && <Thread sag={1.06} drop={34} slack={alone} />}
         </header>
         <main className="stage">
           {!room.up && <p className="note" role="status">{wasUp.current ? "Lost the connection. Trying again." : "Connecting."}</p>}
           {room.up && away && <p className="note" role="status">{s.p[0].name} made this room and has stepped away. It carries on when they're back.</p>}
-          {s.game ? <GameView key={s.game + (s.g.over ? "x" : "")} room={room} /> : alone && s.p.length < 2 ? <Invite link={link} code={code} name={me.name} room={s.name} /> : <Lobby room={room} link={link} />}
+          {s.game ? <GameView key={s.game + (s.g.over ? "x" : "")} room={room} /> : s.night?.done ? <NightEnd room={room} /> : alone && s.p.length < 2 ? <Invite link={link} code={code} name={me.name} room={s.name} /> : <Lobby room={room} link={link} />}
         </main>
       </div>
       <div className="dock" role="toolbar" aria-label="Room">{POPS.map((e) => <motion.button key={e} whileTap={{ scale: 1.5, y: -8 }} aria-label={`Send ${e}`} onClick={() => { pop(room.id, e); room.send({ t: "pop", e }); }}>{e}</motion.button>)}<i /><button className="d" aria-label="Capture this moment" onClick={capture}><Icon n="photo" /></button><button className="d" aria-expanded={panel === "chat"} onClick={() => setPanel(panel === "chat" ? "" : "chat")}>Chat{unread > 0 && panel !== "chat" && <b className="badge">{unread}</b>}</button><button className="d" aria-expanded={panel === "room"} onClick={() => setPanel(panel === "room" ? "" : "room")}>Room</button></div>
@@ -85,12 +90,13 @@ function FriendInvites({ code, room }: { code: string; room: string }) {
 const Invite = ({ link, code, name, room }: { link: string; code: string; name: string; room: string }) => <section className="panel"><h2>Now get the others.</h2><p>Send this link to your people. Keep this page open so they can get in.</p><Share link={link} name={name} /><p className="code">Or they can type the code <b>{code}</b></p><FriendInvites code={code} room={room} /></section>;
 
 function Lobby({ room, link }: { room: Room; link: string }) {
-  const s = room.state!, n = room.on.length, [cat, setCat] = useState<Cat>("Quick play"), [mix, setMix] = useState("");
-  const play = (g: string) => { twang(294); room.act({ k: "game", g }); }, can = GAMES.filter((g) => n >= g.min && n <= g.max && g.id !== "wheel");
+  const s = room.state!, n = room.on.length, [cat, setCat] = useState<Cat>("Quick play"), [mix, setMix] = useState(""), [night, setNight] = useState(false);
+  const play = (g: string) => { twang(294); room.act({ k: "game", g }); }, can = GAMES.filter((g) => n >= g.min && n <= g.max && !["wheel", "lane"].includes(g.id));
   const surprise = () => { if (mix) return; let i = 0; const t = setInterval(() => { const g = can[Math.floor(Math.random() * can.length)]; setMix(g.name); twang(200 + i * 14); if (++i > 14) { clearInterval(t); setTimeout(() => { setMix(""); play(g.id); }, 600); } }, 90); };
-  return <section className="lobby">
+  if (night) return <NightSetup room={room} close={() => setNight(false)} />;
+  return <section className="lobby">{s.night && !s.night.done && <p className="note">Game Night is paused. <button className="btn small" onClick={() => room.act({ k: "nightgo" })}>Carry on</button> <button className="link" onClick={() => room.act({ k: "nightend" })}>Call it off</button></p>}
     <div className="row wrap"><h1>What are we doing?</h1><div className="seg" role="radiogroup" aria-label="Questions for">{(["friends", "couples"] as Pack[]).map((p) => <button key={p} role="radio" aria-checked={s.pack === p} onClick={() => room.act({ k: "room", pack: p })}>{p === "friends" ? "Friends" : "Couple"}</button>)}</div></div>
-    <div className="big2"><button className="surprise" disabled={n < 2} onClick={surprise}><b>{mix || "Surprise me"}</b><span>{mix ? "Shuffling" : "Let the room choose"}</span></button><button className="shoot" onClick={() => room.act({ k: "game", g: "photo" })}><Icon n="photo" /><b>Group photo</b><span>One picture, every city</span></button></div>
+    <div className="big2"><button className="surprise" disabled={n < 2} onClick={surprise}><b>{mix || "Surprise me"}</b><span>{mix ? "Shuffling" : "Let the room choose"}</span></button><button className="shoot" onClick={() => room.act({ k: "game", g: "photo" })}><Icon n="photo" /><b>Group photo</b><span>One picture, every city</span></button><button className="nightgo" disabled={n < 2} onClick={() => setNight(true)}><b>Game Night</b><span>Three to five games, one winner</span></button></div>
     <div className="cats" role="tablist">{CATS.map((c) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
     <motion.div className="cards" key={cat} initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.05 } } }}>{GAMES.filter((g) => g.cat === cat).map((g) => { const ok = n >= g.min && n <= g.max; return <motion.button key={g.id} variants={{ h: { y: 14, opacity: 0 }, s: { y: 0, opacity: 1 } }} whileHover={ok ? { y: -4, rotate: -0.6 } : undefined} whileTap={{ scale: 0.97 }} disabled={!ok} className={"c-" + CATS.indexOf(g.cat)} onClick={() => play(g.id)}><b>{g.name}</b><span>{g.line}</span><small>{ok ? "Play" : n < g.min ? `Needs ${g.min} people` : `Only for ${g.max}`}</small></motion.button>; })}</motion.div>
     {Object.keys(s.pts).length > 0 && <div className="tonight"><h2>Tonight so far</h2><Score room={room} sc={s.pts} /><button className="link" onClick={() => room.act({ k: "zero" })}>Start the scores again</button></div>}
@@ -104,6 +110,7 @@ function ChatBox({ room, pics }: { room: Room; pics: Pic[] }) {
 function Settings({ room, link, code, me }: { room: Room; link: string; code: string; me: string }) {
   const s = room.state!, [name, setName] = useState(s.name), tog = (d: string) => room.act({ k: "room", decor: s.decor.includes(d) ? s.decor.filter((x) => x !== d) : [...s.decor, d] });
   return <><h2>Your room</h2><form className="say" onSubmit={(e) => { e.preventDefault(); if (name.trim()) room.act({ k: "room", name: name.trim() }); }}><input value={name} maxLength={28} onChange={(e) => setName(e.target.value)} aria-label="Room name" /><button className="btn">Rename</button></form>
+    <PetBox room={room} /><OwnQuestions room={room} />
     <h3>Walls</h3><div className="swatches">{Object.entries(THEMES).map(([k, t]) => <button key={k} aria-pressed={s.theme === k} style={{ background: `linear-gradient(${t.wall} 65%, ${t.floor} 65%)` }} onClick={() => room.act({ k: "room", theme: k })}><span>{t.name}</span></button>)}</div>
     <h3>Things in it</h3><div className="chips">{Object.entries(DECOR).map(([k, t]) => <button key={k} aria-pressed={s.decor.includes(k)} onClick={() => tog(k)}>{t}</button>)}</div>
     <h3>Invite</h3><Share link={link} name={me} /><p className="code">Room code <b>{code}</b></p><FriendInvites code={code} room={s.name} />

@@ -9,6 +9,8 @@ import { track } from "@/lib/store";
 import { twang } from "./Thread";
 import { Pad, PENS } from "./Pad";
 import { GroupPhoto } from "./GroupPhoto";
+import { LaneGame, PairsGame, Scene } from "./MoreGames";
+import { NightBar, Standings } from "./Night";
 
 const useOnce = (on: boolean, f: () => void) => { const was = useRef(on); useEffect(() => { if (on && !was.current) f(); was.current = on; }); };
 function useLeft(room: Room, end: number, live: boolean) { const [l, set] = useState(99); useEffect(() => { if (!live) return; const f = () => set(Math.max(0, Math.ceil((end - room.now()) / 1000))); f(); const t = setInterval(f, 250); return () => clearInterval(t); }, [end, live]); return l; } // eslint-disable-line
@@ -38,10 +40,10 @@ export function GameView({ room }: { room: Room }) {
       {s.game === "story" && <><p className="tale">{g.words.join(" ")}.</p><Copy text={g.words.join(" ") + "."} /></>}
       {s.game === "draw" && <ul className="tags">{g.log.map((l: any, i: number) => <li key={i} className={l.ok ? "ok" : ""}>{l.word}</li>)}</ul>}
       <Score room={room} sc={g.sc} best={g.best} />
-      <div className="foot"><button className="btn" onClick={again}>Play again</button><button className="btn quiet" onClick={() => room.act({ k: "home" })}>Pick another game</button></div></section>;
+      {s.night ? <><h3>The night so far</h3><Standings room={room} /><div className="foot"><button className="btn" onClick={() => room.act({ k: "nightgo" })}>{s.night.i + 1 >= s.night.games.length ? "Crown the winner" : `Next: ${gameOf(s.night.games[s.night.i + 1])?.name}`}</button></div></> : <div className="foot"><button className="btn" onClick={again}>Play again</button><button className="btn quiet" onClick={() => room.act({ k: "home" })}>Pick another game</button></div>}</section>;
   }
-  const body: Record<string, () => ReactNode> = { ttt: () => <Board room={room} />, c4: () => <Board room={room} />, rps: () => <Rps room={room} />, wyr: () => <Poll room={room} />, know: () => <Poll room={room} />, likely: () => <Poll room={room} />, match: () => <Poll room={room} />, trivia: () => <Poll room={room} />, emoji: () => <Race room={room} />, scramble: () => <Race room={room} />, maths: () => <Race room={room} />, wrong: () => <Wrong room={room} />, imposter: () => <Imposter room={room} />, draw: () => <Draw room={room} />, brain: () => <Brain room={room} />, tod: () => <Tod room={room} />, wheel: () => <Wheel room={room} />, story: () => <Story room={room} />, photo: () => <GroupPhoto room={room} /> };
-  return <div className={"game g-" + s.game}><header className="ghead"><h1>{G?.name ?? "Group photo"}</h1><button className="link" onClick={() => room.act({ k: "home" })}>{s.game === "photo" ? "Done" : "End game"}</button></header>{body[s.game!]?.()}</div>;
+  const body: Record<string, () => ReactNode> = { ttt: () => <Board room={room} />, c4: () => <Board room={room} />, rps: () => <Rps room={room} />, wyr: () => <Poll room={room} />, know: () => <Poll room={room} />, likely: () => <Poll room={room} />, match: () => <Poll room={room} />, trivia: () => <Poll room={room} />, emoji: () => <Race room={room} />, scramble: () => <Race room={room} />, maths: () => <Race room={room} />, wrong: () => <Wrong room={room} />, meme: () => <Wrong room={room} />, film: () => <Race room={room} />, pairs: () => <><PairsGame room={room} /><Score room={room} sc={g.sc} /></>, lane: () => <Lane room={room} />, imposter: () => <Imposter room={room} />, draw: () => <Draw room={room} />, brain: () => <Brain room={room} />, tod: () => <Tod room={room} />, wheel: () => <Wheel room={room} />, story: () => <Story room={room} />, photo: () => <GroupPhoto room={room} /> };
+  return <div className={"game g-" + s.game}>{s.night && <NightBar room={room} />}<header className="ghead"><h1>{G?.name ?? "Group photo"}</h1><button className="link" onClick={() => room.act({ k: "home" })}>{s.game === "photo" ? "Done" : "End game"}</button></header>{body[s.game!]?.()}</div>;
 }
 export function Copy({ text }: { text: string }) { const [ok, set] = useState(false); return <button className="btn quiet" onClick={async () => { try { await navigator.clipboard.writeText(text); set(true); setTimeout(() => set(false), 1800); } catch { prompt("Copy this", text); } }}>{ok ? "Copied" : "Copy it"}</button>; }
 
@@ -84,10 +86,11 @@ function Race({ room }: { room: Room }) {
     {g.show ? <div className="after"><p>{g.win ? `${g.win === room.id ? "You" : room.nameOf(g.win)} got it: ` : "Time's up. It was "}<b>{g.a[0]}</b></p><Next room={room} last={g.r + 1 >= g.n} /></div> : <Say key={g.r} label="Your answer" btn="Try" onSay={(t) => { track("answered"); room.act({ k: "say", t, r: g.r }); }} />}
     <ul className="tags" aria-live="polite">{[...g.tries].reverse().slice(0, 6).map((t: any, i: number) => <li key={g.tries.length - i} className={t.ok ? "ok" : ""}>{room.nameOf(t.f)}: {t.t}</li>)}</ul><Score room={room} sc={g.sc} /></section>;
 }
+function Lane({ room }: { room: Room }) { const g = room.state!.g, l = useLeft(room, g.end, g.ph === "guess"); return <LaneGame room={room} Say={Say} Clock={Clock} left={l} />; }
 function Wrong({ room }: { room: Room }) {
   const g = room.state!.g, l = useLeft(room, g.end, g.ph !== "show"), voted = g.votes[room.id];
-  return <section className="wrong"><div className="row"><Dots n={g.n} at={g.r} />{g.ph !== "show" && <Clock l={l} />}</div><h2>{g.qs[g.r]}</h2>
-    {g.ph === "write" && (g.txt[room.id] ? <p className="held">You said: <b>{g.txt[room.id]}</b></p> : <Say key={g.r} max={90} label="Your worst answer" onSay={(t) => { track("answered"); room.act({ k: "say", t, r: g.r }); }} />)}
+  return <section className="wrong"><div className="row"><Dots n={g.n} at={g.r} />{g.ph !== "show" && <Clock l={l} />}</div>{room.state!.game === "meme" ? <Scene n={g.qs[g.r]} /> : <h2>{g.qs[g.r]}</h2>}
+    {g.ph === "write" && (g.txt[room.id] ? <p className="held">You said: <b>{g.txt[room.id]}</b></p> : <Say key={g.r} max={90} label={room.state!.game === "meme" ? "Your caption" : "Your worst answer"} onSay={(t) => { track("answered"); room.act({ k: "say", t, r: g.r }); }} />)}
     {g.ph !== "write" && (g.ord.length ? <div className="opts">{g.ord.map((id: string) => { const n = Object.values(g.votes).filter((v) => v === id).length; return <button key={id} disabled={g.ph === "show" || id === room.id || !!voted} className={g.ph === "show" ? (n && n === Math.max(...g.ord.map((o: string) => Object.values(g.votes).filter((v) => v === o).length)) ? "yes" : "") : voted === id ? "sel" : ""} onClick={() => room.act({ k: "vote", id })}><span>{g.txt[id]}</span><small>{g.ph === "show" ? `${room.nameOf(id)}, ${n} vote${n === 1 ? "" : "s"}` : id === room.id ? "yours" : ""}</small></button>; })}</div> : <p>Nobody wrote anything. Shameful.</p>)}
     {g.ph === "show" ? <div className="after"><Next room={room} last={g.r + 1 >= g.n} /><Score room={room} sc={g.sc} /></div> : <Said room={room} ids={g.ids} done={Object.keys(g.ph === "write" ? g.txt : g.votes)} verb={g.ph === "write" ? "to write" : "to vote"} />}</section>;
 }

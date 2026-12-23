@@ -1,9 +1,13 @@
-import { DARES, EMOJI, IMPOSTER, KNOW, LIKELY, MATCH, SCRAMBLE, TRIVIA, TRUTHS, WHEEL, WORDS, WRONG, WYR, type Pack } from "./content";
-import { gameOf, type GameId } from "./games";
+import { DARES, EMOJI, FILMS, IMPOSTER, KNOW, LIKELY, MATCH, PAIRS, SCRAMBLE, TRIVIA, TRUTHS, WHEEL, WORDS, WRONG, WYR, type Pack } from "./content";
+import { gameOf, NIGHT, type GameId } from "./games";
 
 export type Player = { id: string; name: string; tin: string; tz: number };
 export type Chat = { id: string; f: string; t: string };
+/** A run of games. `base` is everyone's score when it began, so only tonight's points count. */
+export type Night = { id: string; games: GameId[]; i: number; base: Record<string, number>; teams: Record<string, 0 | 1> | null; done: boolean };
+export type Pet = { kind: string; name: string; hat: string; xp: number; food: number; fun: number; at: number };
 export type State = {
+  night: Night | null; pet: Pet | null; coins: number; own: { wyr: [string, string][]; truth: string[] };
   v: number; name: string; theme: string; decor: string[]; pack: Pack; p: Player[]; acks: Record<string, { sid: string; n: number }>;
   pts: Record<string, number>; chat: Chat[]; game: GameId | null; g: any; used: string[];
 };
@@ -11,7 +15,7 @@ export type Action = { k: string; [x: string]: any };
 export type Ctx = { by: string; now: number; on: string[] };
 
 export const newState = (me: Player, name: string, theme: string): State =>
-  ({ v: 1, name, theme, decor: ["plant", "lamp"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [] });
+  ({ v: 1, name, theme, decor: ["plant", "lamp"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
 
 export const shuffle = <T,>(a: readonly T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const one = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -29,6 +33,12 @@ const add = (pts: Record<string, number>, gain: Record<string, number>) => { con
 const packed = <T extends { p?: Pack }>(l: T[], p: Pack) => l.filter((x) => !x.p || x.p === p);
 const top = (sc: Record<string, number>) => { const m = Math.max(0, ...Object.values(sc)); return m ? Object.keys(sc).filter((k) => sc[k] === m) : []; };
 
+/** Points scored since Game Night began. */
+export const nightScore = (s: State) => Object.fromEntries(s.p.map((p) => [p.id, (s.pts[p.id] ?? 0) - (s.night?.base[p.id] ?? 0)]));
+/** How the pet feels now. It gets hungry and bored slowly, but never runs away. */
+export const petNow = (p: Pet, now: number) => { const h = Math.max(0, now - p.at) / 36e5; return { food: Math.max(0, p.food - h * 5), fun: Math.max(0, p.fun - h * 6) }; };
+export const HATS: [string, string, number][] = [["", "Nothing", 0], ["bow", "Bow", 5], ["party", "Party hat", 15], ["crown", "Crown", 40]];
+
 /* ---------- starting a game ---------- */
 function duo(ids: string[], by: string) { const o = ids.filter((x) => x !== by); return ids.includes(by) ? [by, o[0]] : [ids[0], ids[1]]; }
 function pollRound(g: any, s: State, now: number) {
@@ -42,9 +52,10 @@ function pollRound(g: any, s: State, now: number) {
 function raceRound(g: any, now: number) {
   let q = "", a: string[] = [], hint = "";
   if (g.m === "emoji") { const x = g.qs[g.r]; q = x[0]; a = x[1].split("|"); hint = x[2]; }
+  if (g.m === "film") { const x = g.qs[g.r]; q = x[0]; a = x[1].split("|"); hint = "Name the film"; }
   if (g.m === "scramble") { const w = g.qs[g.r]; do q = shuffle([...w]).join(""); while (q === w); a = [w]; hint = `${w.length} letters`; }
   if (g.m === "maths") { const d = 2 + g.r, x = 3 + Math.floor(Math.random() * (6 + d * 2)), y = 2 + Math.floor(Math.random() * (4 + d)); const t = one(["+", "−", "×"]); const hi = Math.max(x * 3, y), lo = Math.min(x * 3, y); q = t === "×" ? `${x} × ${y}` : t === "+" ? `${x * 7} + ${y * 6}` : `${hi * 2} − ${lo}`; a = [String(t === "×" ? x * y : t === "+" ? x * 7 + y * 6 : hi * 2 - lo)]; }
-  return { ...g, q, a, hint, tries: [], win: "", show: false, end: now + 40 * S };
+  return { ...g, q, a, hint, gain: {}, tries: [], win: "", show: false, end: now + (g.m === "film" ? 55 : 40) * S };
 }
 function drawRound(g: any, s: State): any {
   const opts = shuffle(WORDS.filter((w) => !s.used.includes(w) && !g.seen.includes(w))).slice(0, 3);
@@ -60,7 +71,7 @@ function start(id: GameId, s: State, c: Ctx): any {
     case "ttt": return { ...base, duo: duo(ids, c.by), b: Array(9).fill(0), turn: 0, first: 0, win: 0, line: [], tally: {} };
     case "c4": return { ...base, duo: duo(ids, c.by), b: Array(42).fill(0), turn: 0, first: 0, win: 0, line: [], tally: {}, last: -1 };
     case "rps": return { ...base, duo: duo(ids, c.by), pick: {}, show: false, score: [0, 0], log: [] };
-    case "wyr": return pollRound({ ...base, m: "wyr", n: 8, qs: shuffle(WYR).slice(0, 8) }, s, c.now);
+    case "wyr": return pollRound({ ...base, m: "wyr", n: 8, qs: [...shuffle(s.own.wyr).slice(0, 5), ...shuffle(WYR)].slice(0, 8) }, s, c.now);
     case "likely": return pollRound({ ...base, m: "likely", n: 8, qs: shuffle(LIKELY).slice(0, 8) }, s, c.now);
     case "match": return pollRound({ ...base, m: "match", n: 8, qs: shuffle(MATCH).slice(0, 8) }, s, c.now);
     case "trivia": return pollRound({ ...base, m: "trivia", n: 10, qs: shuffle(TRIVIA).slice(0, 10) }, s, c.now);
@@ -68,6 +79,10 @@ function start(id: GameId, s: State, c: Ctx): any {
     case "emoji": return raceRound({ ...base, m: "emoji", n: 8, qs: shuffle(EMOJI).slice(0, 8) }, c.now);
     case "scramble": return raceRound({ ...base, m: "scramble", n: 8, qs: shuffle(SCRAMBLE).slice(0, 8) }, c.now);
     case "maths": return raceRound({ ...base, m: "maths", n: 8, qs: [] }, c.now);
+    case "film": return raceRound({ ...base, m: "film", n: 6, qs: shuffle(FILMS).slice(0, 6) }, c.now);
+    case "meme": return { ...base, n: 4, qs: shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4), ph: "write", txt: {}, ord: [], votes: {}, end: c.now + 75 * S };
+    case "pairs": { const e = shuffle(PAIRS).slice(0, 8); return { ...base, deck: shuffle([...e, ...e]), won: Array(16).fill(""), open: [], turn: 0, shut: 0 }; }
+    case "lane": return { ...base, n: ids.length, ph: "pick", img: "", ask: "", story: "", guess: {}, yes: [], end: 0 };
     case "wrong": return { ...base, n: 4, qs: shuffle(WRONG).slice(0, 4), ph: "write", txt: {}, ord: [], votes: {}, end: c.now + 75 * S };
     case "imposter": return spy({ ...base, n: 3 }, s, c.now);
     case "draw": return drawRound({ ...base, n: ids.length < 4 ? ids.length * 2 : ids.length, seen: [], log: [] }, s);
@@ -86,7 +101,7 @@ export function line4(b: number[]) {
   return null;
 }
 const need = (g: any, on: string[], ids = g.ids) => ids.filter((i: string) => on.includes(i));
-const finish = (s: State, g: any, best = top(g.sc)): State => ({ ...s, g: { ...g, over: true, best }, pts: add(s.pts, Object.fromEntries(best.map((b) => [b, 2]))) });
+const finish = (s: State, g: any, best = top(g.sc)): State => ({ ...s, coins: s.coins + 5, g: { ...g, over: true, best }, pts: add(s.pts, Object.fromEntries(best.map((b) => [b, 2]))) });
 const gain = (s: State, g: any, m: Record<string, number>): State => ({ ...s, g: { ...g, sc: add(g.sc, m), gain: m }, pts: add(s.pts, m) });
 
 /** The rules. Pure, and only run on the device of whoever made the room; everyone else receives the result. */
@@ -94,9 +109,29 @@ export function reduce(s: State, a: Action, c: Ctx): State {
   const { by, now, on } = c;
   if (a.k === "chat") return { ...s, chat: [...s.chat, { id: uid(), f: by, t: String(a.t).slice(0, 300) }].slice(-40) };
   if (a.k === "room") return { ...s, theme: a.theme ?? s.theme, decor: a.decor ?? s.decor, name: a.name ? String(a.name).slice(0, 28) : s.name, pack: a.pack ?? s.pack };
-  if (a.k === "home") return { ...s, game: null, g: null };
+  if (a.k === "home") return { ...s, game: null, g: null, night: s.night?.done ? null : s.night };
   if (a.k === "zero") return { ...s, pts: {} };
   if (a.k === "drop") return { ...s, p: s.p.filter((p) => p.id !== a.id) };
+  if (a.k === "own") { const t = (x: any) => String(x ?? "").trim().slice(0, 80), o = s.own; if (a.a && a.b && t(a.a) && t(a.b)) return { ...s, own: { ...o, wyr: [...o.wyr, [t(a.a), t(a.b)] as [string, string]].slice(-30) } }; return a.q && t(a.q) ? { ...s, own: { ...o, truth: [...o.truth, t(a.q)].slice(-30) } } : s; }
+  if (a.k === "disown") return { ...s, own: a.w === "wyr" ? { ...s.own, wyr: s.own.wyr.filter((_, i) => i !== a.i) } : { ...s.own, truth: s.own.truth.filter((_, i) => i !== a.i) } };
+  if (a.k === "pet") {
+    if (a.v === "new" && !s.pet) return { ...s, pet: { kind: ["cat", "duck", "frog"].includes(a.kind) ? a.kind : "cat", name: String(a.name ?? "").trim().slice(0, 14) || "Biscuit", hat: "", xp: 0, food: 60, fun: 60, at: now }, coins: s.coins + 3 };
+    if (!s.pet) return s; const m = petNow(s.pet, now), p = { ...s.pet, ...m, at: now };
+    if (a.v === "feed" && s.coins > 0 && m.food < 96) return { ...s, coins: s.coins - 1, pet: { ...p, food: Math.min(100, m.food + 25), xp: p.xp + 1 } };
+    if (a.v === "play" && m.fun < 90) return { ...s, pet: { ...p, fun: Math.min(100, m.fun + 20), xp: p.xp + 1 } };
+    if (a.v === "hat") { const h = HATS.find((x) => x[0] === a.hat); return h && p.xp >= h[2] ? { ...s, pet: { ...s.pet, hat: a.hat } } : s; }
+    return s;
+  }
+  if (a.k === "night" || a.k === "nightgo" || a.k === "nighttie") {
+    const here = s.p.filter((p) => on.includes(p.id)), fits = (i: GameId) => { const G = gameOf(i)!; return NIGHT.includes(i) && here.length >= G.min && here.length <= G.max; };
+    let n = s.night;
+    if (a.k === "night") { const games = (a.games as GameId[]).filter(fits).slice(0, 6); if (games.length < 2) return s; n = { id: uid(), games, i: 0, base: { ...s.pts }, teams: a.teams && here.length > 3 ? Object.fromEntries(shuffle(here).map((p, i) => [p.id, (i % 2) as 0 | 1])) : null, done: false }; }
+    else if (!n || (s.g && !s.g.over)) return s;
+    else if (a.k === "nighttie") { if (!n.done) return s; n = { ...n, done: false, games: [...n.games, one((["maths", "scramble", "emoji"] as GameId[]))], i: n.games.length }; }
+    else { let i = s.game ? n.i + 1 : n.i; while (i < n.games.length && !fits(n.games[i])) i++; if (i >= n.games.length) return { ...s, game: null, g: null, night: { ...n, i, done: true } }; n = { ...n, i }; }
+    const id = n.games[n.i], g = start(id, s, c); return { ...s, night: n, game: id, g, used: id === "draw" ? [...s.used, ...g.opts].slice(-45) : s.used };
+  }
+  if (a.k === "nightend") return s.night ? { ...s, game: null, g: null, night: null } : s;
   if (a.k === "game") {
     const G = gameOf(a.g), here = s.p.filter((p) => on.includes(p.id)).length;
     if (a.g !== "photo" && (!G || here < G.min || here > G.max)) return s;
@@ -114,7 +149,7 @@ export function reduce(s: State, a: Action, c: Ctx): State {
       if (s.game === "c4") { let r = 5; while (r >= 0 && b[r * 7 + i]) r--; if (r < 0) return s; i = r * 7 + i; }
       if (b[i]) return s; b[i] = me + 1;
       const l = s.game === "ttt" ? T3.find((t) => t.every((k) => b[k] === me + 1)) : line4(b);
-      if (l) return { ...setG({ b, last: i, win: me + 1, line: l, tally: add(g.tally, { [by]: 1 }) }), pts: add(s.pts, { [by]: 1 }) };
+      if (l) return { ...setG({ b, last: i, win: me + 1, line: l, tally: add(g.tally, { [by]: 1 }) }), coins: s.coins + 2, pts: add(s.pts, { [by]: 1 }) };
       return setG({ b, last: i, turn: 1 - me, win: b.every(Boolean) ? 3 : 0 });
     }
     if (a.k === "again" && (g.win || !on.includes(g.duo[g.turn]))) {
@@ -152,7 +187,28 @@ export function reduce(s: State, a: Action, c: Ctx): State {
     if (a.k === "tick" && !g.show && now >= g.end) return setG({ show: true });
     if (a.k === "next" && g.show && a.r === g.r) { const n = { ...g, r: g.r + 1, ids: all() }; return n.r >= g.n ? finish(s, g) : { ...s, g: raceRound(n, now) }; }
   }
-  if (s.game === "wrong") {
+  if (s.game === "pairs") {
+    const who = g.ids[g.turn % g.ids.length], two = g.open.length === 2;
+    if (two && now >= g.shut && (a.k === "tick" || a.k === "cell")) return reduce(setG({ open: [], turn: g.turn + 1 }), a, c);
+    if (a.k === "tick" && !on.includes(who)) return setG({ open: [], turn: g.turn + 1 });
+    if (a.k === "cell" && by === who && !two && a.i >= 0 && a.i < 16 && !g.won[a.i] && !g.open.includes(a.i)) {
+      const open = [...g.open, a.i]; if (open.length < 2) return setG({ open });
+      if (g.deck[open[0]] !== g.deck[open[1]]) return setG({ open, shut: now + 1500 });
+      const won = g.won.map((w: string, i: number) => (open.includes(i) ? by : w)), n = gain(s, { ...g, won, open: [] }, { [by]: 1 }); return won.every(Boolean) ? finish(n, n.g) : n;
+    }
+  }
+  if (s.game === "lane") {
+    const owner = g.ids[g.r % g.ids.length], next = (): State => (g.r + 1 >= g.n ? finish(s, g) : setG({ r: g.r + 1, ph: "pick", img: "", ask: "", story: "", guess: {}, yes: [], gain: {} }));
+    if (a.k === "share" && g.ph === "pick" && by === owner && /^data:image\/jpeg;base64,/.test(a.img) && a.img.length < 90000 && String(a.story).trim()) return setG({ ph: "guess", img: a.img, ask: String(a.ask).trim().slice(0, 80) || "What's the story here?", story: String(a.story).trim().slice(0, 200), end: now + 90 * S });
+    if (a.k === "pass" && g.ph === "pick" && by === owner) return next();
+    if (a.k === "tick" && !on.includes(owner) && g.ph !== "show") return next();
+    if (a.k === "say" && g.ph === "guess" && by !== owner && a.r === g.r && String(a.t).trim()) { const guess = { ...g.guess, [by]: String(a.t).trim().slice(0, 120) }; return setG({ guess, ph: need(g, on).every((i: string) => i === owner || guess[i]) ? "judge" : "guess" }); }
+    if (a.k === "tick" && g.ph === "guess" && now >= g.end) return setG({ ph: "judge" });
+    if (a.k === "yes" && g.ph === "judge" && by === owner) return setG({ yes: g.yes.includes(a.id) ? g.yes.filter((x: string) => x !== a.id) : [...g.yes, a.id] });
+    if (a.k === "judged" && g.ph === "judge" && by === owner) return gain(s, { ...g, ph: "show" }, Object.fromEntries(g.yes.filter((i: string) => g.guess[i]).map((i: string) => [i, 2])));
+    if (a.k === "next" && g.ph === "show" && a.r === g.r) return next();
+  }
+  if (s.game === "wrong" || s.game === "meme") {
     const vote = (txt: any): State => Object.keys(txt).length < 2 ? setG({ txt, ph: "show", ord: Object.keys(txt), votes: {} }) : setG({ txt, ph: "vote", ord: shuffle(Object.keys(txt)), end: now + 45 * S });
     const tally = (votes: any): State => { const m: Record<string, number> = {}; Object.values(votes).forEach((v: any) => (m[v] = (m[v] || 0) + 1)); return gain(s, { ...g, votes, ph: "show" }, m); };
     if (a.k === "say" && g.ph === "write" && a.r === g.r && String(a.t).trim()) { const txt = { ...g.txt, [by]: String(a.t).trim().slice(0, 90) }; return need(g, on).every((i: string) => txt[i]) ? vote(txt) : setG({ txt }); }
@@ -194,7 +250,7 @@ export function reduce(s: State, a: Action, c: Ctx): State {
   }
   if (s.game === "tod") {
     const who = g.ids[g.turn % g.ids.length], next = { turn: g.turn + 1, kind: "", q: "", ids: all() };
-    const deal = (kind: string) => { const l = packed(kind === "truth" ? TRUTHS : DARES, s.pack).map((x) => x.q), f = l.filter((x) => !g.seen.includes(x)); const q = one(f.length ? f : l); return setG({ kind, q, seen: [...(f.length ? g.seen : []), q] }); };
+    const deal = (kind: string) => { const l = [...(kind === "truth" ? s.own.truth : []), ...packed(kind === "truth" ? TRUTHS : DARES, s.pack).map((x) => x.q)], f = l.filter((x) => !g.seen.includes(x)); const q = one(f.length ? f : l); return setG({ kind, q, seen: [...(f.length ? g.seen : []), q] }); };
     if (a.k === "kind" && by === who && !g.kind) return deal(a.v);
     if (a.k === "swap" && by === who && g.kind) return deal(g.kind);
     if (a.k === "done" && by === who && g.kind) return gain(s, { ...g, ...next }, { [by]: 1 });

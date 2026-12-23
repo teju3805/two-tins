@@ -102,7 +102,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
       try { ink.current = JSON.parse(sessionStorage.getItem("tt:ink") || ""); } catch {}
       if (host) {
         const old = JSON.parse(mine!), saved = old.v ? (old as State) : null; id.current = saved?.p[0].id ?? newId();
-        const s = saved ? { ...saved, v: saved.v + 1, p: [player(), ...saved.p.slice(1)] } : newState(player(), old.name, old.theme);
+        const s = saved ? { ...newState(player(), saved.name, saved.theme), ...saved, v: saved.v + 1, p: [player(), ...saved.p.slice(1)] } : newState(player(), old.name, old.theme);
         st.current = s; setState(s); localStorage.setItem("tt:host:" + code, JSON.stringify(s)); setNow([id.current]);
       } else { id.current = sessionStorage.getItem("tt:guest:" + code) || newId(); sessionStorage.setItem("tt:guest:" + code, id.current); }
       net.current = new Net(code, id.current, onMsg, (u) => { setUp(u); if (u) hi(); });
