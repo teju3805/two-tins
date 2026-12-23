@@ -14,3 +14,4 @@ body:has(.door):not([data-room]) { background: linear-gradient(#B9D8FF, #E3EEFF 
 @media (max-width: 760px) { .scene { height: 256px; } .playing .scene { height: 172px; } .snapper { bottom: 82px; right: 10px; } .snapbtn { width: 52px; height: 52px; } .lobby .cards { grid-template-columns: 1fr 1fr; } .lobby .cards > button { padding: 10px 12px 14px; } .toast { bottom: 150px; } }
 .bar { pointer-events: none; } .bar button { pointer-events: auto; } .bar b { pointer-events: none; }
 .room { overflow-x: clip; } .room:has(.side) .snapper { display: none; } .ttt button { box-shadow: inset 0 0 0 3px #E3D8EA; } .opts button, .pad { box-shadow: inset 0 0 0 2.500px #E3D8EA; } .opts .sel { box-shadow: inset 0 0 0 4px var(--ink); }
+.doorhead p { margin-top: 20px; }
