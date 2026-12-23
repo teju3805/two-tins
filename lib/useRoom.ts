@@ -20,7 +20,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
   const [role, setRole] = useState<Role | null>(null);
   const [up, setUp] = useState(false);
   const [on, setOn] = useState<string[]>([]);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState<"" | "full" | "lock">("");
   const [, bump] = useState(0);
   const st = useRef<State | null>(null), net = useRef<Net | null>(null), roleR = useRef<Role>("guest"), id = useRef(""), onR = useRef<string[]>([]);
   const sid = useRef(newId()), seq = useRef(0), queue = useRef<{ n: number; a: Action }[]>([]), offset = useRef(0);
@@ -53,7 +53,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
   const send = useCallback((m: { t: string; [k: string]: any }) => net.current?.send(m), []);
 
   useEffect(() => {
-    let dead = false, release = () => {}, wake = () => {}, hostSeen = 0, upAt = 0, lead = false, savedAt = 0, began = Date.now(), spare: State | null = null; const seen: Record<string, number> = {}, timers: any[] = [];
+    let dead = false, release = () => {}, wake = () => {}, hostSeen = 0, upAt = 0, lead = false, savedAt = 0, began = Date.now(), spare: State | null = null; const seen: Record<string, number> = {}, knocks: Record<string, number> = {}, timers: any[] = [];
     const isHost = () => roleR.current === "host";
     const player = (): Player => ({ id: id.current, ...me, tz: -new Date().getTimezoneOffset() });
     const isArtist = () => st.current?.game === "draw" && st.current.g.artist === id.current;
@@ -79,6 +79,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
           let seat = s.p.find((p) => p.id === m.f);
           if (m.t === "hi") {
             const p = m.p as Player, fresh = !seat || !onR.current.includes(m.f);
+            if (!seat && s.locked && !s.allow.includes(m.f)) { net.current?.send({ t: "no", to: m.f, why: "lock" }); if (Date.now() - (knocks[m.f] ?? 0) > 20000) { knocks[m.f] = Date.now(); const k = { t: "knock", who: m.f, name: String(p.name).slice(0, 16) }; net.current?.send(k); extra.current({ ...k, f: id.current, i: "" }); } return; }
             if (!seat && s.p.length >= MAX) { net.current?.send({ t: "no", to: m.f }); return; }
             if (!seat) { st.current = { ...s, p: [...s.p, p] }; count(); commit(st.current); }
             else if (seat.name !== p.name || seat.tin !== p.tin || seat.wear !== p.wear || seat.tz !== p.tz) commit({ ...s, p: s.p.map((x) => (x.id === p.id ? p : x)) });
@@ -96,11 +97,11 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
       }
       if (!isHost()) {
         const s = st.current;
-        if (m.t === "no" && m.to === id.current) { setFull(true); return; }
+        if (m.t === "no" && m.to === id.current) { setFull(m.why === "lock" ? "lock" : "full"); return; }
         if (m.t === "st") {
           const n = m.s as State, term = n.term ?? 1, had = s?.term ?? 0; if (s && term < had) return;
           if (!n.p.some((p) => p.id === id.current)) { if (!s || term > had) hi(); return; }
-          setFull(false); hostSeen = Date.now(); offset.current = m.now - Date.now(); setNow(m.on);
+          setFull(""); hostSeen = Date.now(); offset.current = m.now - Date.now(); setNow(m.on);
           const k = n.acks[id.current]; if (k?.sid === sid.current) queue.current = queue.current.filter((x) => x.n > k.n);
           if (!s || term > had || n.v > s.v) { st.current = n; setState(n); if (Date.now() - savedAt > 4000) { savedAt = Date.now(); keep("tt:host:" + code, JSON.stringify(n)); } } return;
         }
@@ -109,7 +110,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
         if (!s) return;
       }
       if (m.t === "ink" && !isArtist()) applyInk(m);
-      if (["pop", "pic", "img", "peek", "gcall", "gjoin", "gcam", "gshoot", "wb"].includes(m.t)) extra.current(m);
+      if (["pop", "pic", "img", "peek", "gcall", "gjoin", "gcam", "gshoot", "wb", "knock"].includes(m.t)) extra.current(m);
       if (m.t === "hi" && isArtist() && ink.current.key === st.current!.g.key && ink.current.s.length && (m.ik !== ink.current.key || m.ic !== ink.current.s.length)) net.current?.send({ t: "ink", o: "all", key: ink.current.key, s: ink.current.s });
     };
     (async () => {

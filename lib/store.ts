@@ -45,3 +45,13 @@ export const whoami = () => read<Me>("tt:me", { name: "", tin: "mustard" });
 const WEEK: { t: string; e: Ev; n: number }[] = [{ t: "Finish twelve games", e: "played", n: 12 }, { t: "Take two group photos", e: "group", n: 2 }, { t: "Win five games", e: "won", n: 5 }, { t: "Save ten pictures", e: "photo", n: 10 }, { t: "Hang out in rooms four times", e: "room", n: 4 }, { t: "Answer fifty questions", e: "answered", n: 50 }, { t: "Do five truths or dares", e: "dare", n: 5 }];
 /** Three bigger missions, the same for everybody, new every Monday. */
 export const weekly = () => { const w = Math.floor((new Date(weekOf().split("-").map(Number).join("/")).getTime() / 864e5 + 3) / 7); return [0, 1, 2].map((i) => WEEK[(w * 3 + i) % WEEK.length]); };
+
+/** Buttons: what missions pay out, and what the wardrobe charges. */
+export type Got = { k: string; t: string; n: number; at: number };
+export const gotten = () => read<Got[]>("tt:got", []);
+export const owned = () => read<string[]>("tt:owned", []);
+export const purse = () => read<number>("tt:purse", 0);
+export const payKey = (t: string, week = false) => `${week ? "w" + weekOf() : dayOf()}:${t}`;
+/** Pays out once per mission, and only if it really is finished. */
+export function collect(c: { t: string; e: Ev; n: number }, week = false) { const s = stats(), k = payKey(c.t, week), n = week ? 15 : 5; if (((week ? s.week : s.today)?.[c.e] ?? 0) < c.n || gotten().some((g) => g.k === k)) return 0; localStorage.setItem("tt:got", JSON.stringify([{ k, t: c.t, n, at: Date.now() }, ...gotten()].slice(0, 60))); localStorage.setItem("tt:purse", String(purse() + n)); dispatchEvent(new Event("tt:purse")); return n; }
+export function buy(id: string, price: number) { if (owned().includes(id) || purse() < price) return false; localStorage.setItem("tt:purse", String(purse() - price)); localStorage.setItem("tt:owned", JSON.stringify([...owned(), id])); dispatchEvent(new Event("tt:purse")); return true; }

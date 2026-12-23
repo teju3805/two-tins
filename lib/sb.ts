@@ -5,8 +5,8 @@ import { stats, whoami } from "./store";
 
 // The publishable key is meant to be public. Row level security in the database decides who sees what.
 export const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || "https://hjwrrkhcephdxizwzhes.supabase.co", process.env.NEXT_PUBLIC_SUPABASE_KEY || "sb_publishable_scslNnVOFOW_h3ZzoxGpAA_lxZk_OR5", { realtime: { params: { eventsPerSecond: 40 } } });
-export type Prof = { id: string; username: string; name: string; tin: string; bio: string; wear: string };
-const PROF = "id,username,name,tin,bio,wear";
+export type Prof = { id: string; username: string; name: string; tin: string; bio: string; wear: string; look: string; hidden: boolean; share_stats: boolean };
+const PROF = "id,username,name,tin,bio,wear,look,hidden,share_stats";
 export type Friend = Prof & { state: "friend" | "asked" | "asking" };
 
 /** Who is signed in. `undefined` means still finding out, `null` means playing as a guest. */
@@ -45,5 +45,6 @@ export const block = async (id: string) => { const { error } = await sb.from("bl
 export async function deleteAccount(me: string) {
   const own = await sb.from("albums").select("id").eq("owner", me), ids = (own.data ?? []).map((a) => a.id), q = ids.length ? sb.from("photos").select("path").or(`owner.eq.${me},album.in.(${ids.join(",")})`) : sb.from("photos").select("path").eq("owner", me), { data } = await q;
   if (data?.length) { const r = await sb.storage.from("photos").remove(data.map((d) => d.path)); if (r.error) throw r.error; }
+  const caps = await sb.from("time_capsules").select("photo").eq("sender", me).not("photo", "is", null); if (caps.data?.length) await sb.storage.from("capsules").remove(caps.data.map((c) => c.photo as string));
   const { error } = await sb.rpc("delete_my_account"); if (error) throw error; await sb.auth.signOut({ scope: "local" });
 }

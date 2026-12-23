@@ -11,13 +11,16 @@ export type State = {
   v: number; name: string; theme: string; decor: string[]; pack: Pack; p: Player[]; acks: Record<string, { sid: string; n: number }>;
   /** Whose device runs the rules right now, and how many times that has changed hands. */
   host: string; term: number; tune: { k: string; at: number } | null;
+  /** A game everyone is getting ready for. */
+  lineup: { g: GameId; by: string; ready: string[]; wild: boolean; sudden: boolean } | null;
+  locked: boolean; allow: string[]; about: string;
   pts: Record<string, number>; chat: Chat[]; game: GameId | null; g: any; used: string[];
 };
 export type Action = { k: string; [x: string]: any };
 export type Ctx = { by: string; now: number; on: string[] };
 
 export const newState = (me: Player, name: string, theme: string): State =>
-  ({ v: 1, host: me.id, term: 1, tune: null, name, theme, decor: ["plant", "lamp", "photos", "juke"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
+  ({ v: 1, host: me.id, term: 1, tune: null, lineup: null, locked: false, allow: [], about: "", name, theme, decor: ["plant", "lamp", "photos", "juke"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
 
 export const shuffle = <T,>(a: readonly T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const one = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -78,10 +81,10 @@ function start(id: GameId, s: State, c: Ctx): any {
     case "match": return pollRound({ ...base, m: "match", n: 8, qs: shuffle(MATCH).slice(0, 8) }, s, c.now);
     case "trivia": return pollRound({ ...base, m: "trivia", n: 10, qs: shuffle(TRIVIA).slice(0, 10) }, s, c.now);
     case "know": { const n = ids.length < 5 ? ids.length * Math.ceil(6 / ids.length) : ids.length, own = shuffle(KNOW.filter((q) => q.p === s.pack)), any = shuffle(KNOW.filter((q) => !q.p)); return pollRound({ ...base, m: "know", n, qs: shuffle([...own.slice(0, Math.floor(n / 2)), ...any]).slice(0, n) }, s, c.now); }
-    case "emoji": return raceRound({ ...base, m: "emoji", n: 8, qs: shuffle(EMOJI).slice(0, 8) }, c.now);
-    case "scramble": return raceRound({ ...base, m: "scramble", n: 8, qs: shuffle(SCRAMBLE).slice(0, 8) }, c.now);
+    case "emoji": return raceRound({ ...base, m: "emoji", n: 8, qs: shuffle(EMOJI).slice(0, 14) }, c.now);
+    case "scramble": return raceRound({ ...base, m: "scramble", n: 8, qs: shuffle(SCRAMBLE).slice(0, 14) }, c.now);
     case "maths": return raceRound({ ...base, m: "maths", n: 8, qs: [] }, c.now);
-    case "film": return raceRound({ ...base, m: "film", n: 6, qs: shuffle(FILMS).slice(0, 6) }, c.now);
+    case "film": return raceRound({ ...base, m: "film", n: 6, qs: shuffle(FILMS).slice(0, 12) }, c.now);
     case "meme": return { ...base, n: 4, qs: shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4), ph: "write", txt: {}, ord: [], votes: {}, end: c.now + 75 * S };
     case "pairs": { const e = shuffle(PAIRS).slice(0, 8); return { ...base, deck: shuffle([...e, ...e]), won: Array(16).fill(""), open: [], turn: 0, shut: 0 }; }
     case "lane": return { ...base, n: ids.length, ph: "pick", img: "", ask: "", story: "", guess: {}, yes: [], end: 0 };
@@ -104,14 +107,36 @@ export function line4(b: number[]) {
 }
 const need = (g: any, on: string[], ids = g.ids) => ids.filter((i: string) => on.includes(i));
 const finish = (s: State, g: any, best = top(g.sc)): State => ({ ...s, coins: s.coins + 5, g: { ...g, over: true, best }, pts: add(s.pts, Object.fromEntries(best.map((b) => [b, 2]))) });
-const gain = (s: State, g: any, m: Record<string, number>): State => ({ ...s, g: { ...g, sc: add(g.sc, m), gain: m }, pts: add(s.pts, m) });
+/** Games whose rounds can carry a surprise, and the ones that can go to sudden death. */
+export const WILD: GameId[] = ["know", "trivia", "match", "emoji", "scramble", "maths", "film", "wrong", "meme", "imposter", "draw"], SUDDEN: GameId[] = ["emoji", "scramble", "maths", "film"];
+export const TWISTS: Record<string, [string, string]> = { double: ["Double points", "Everything counts twice this round."], steal: ["Pickpocket", "Score, and you also take a point from whoever is winning."], under: ["Underdog", "Whoever is last scores double."] };
+/** The surprise for this round, if there is one. The same on every device. */
+export const twistOf = (g: any): string => (g?.wild ? ["double", "", "steal", "under", ""][(g.r * 3 + g.wild) % 5] : "");
+const gain = (s: State, g: any, m: Record<string, number>): State => {
+  const t = twistOf(g), ids: string[] = g.ids, now = (i: string) => g.sc[i] ?? 0; let n = { ...m }; const all = { ...n };
+  if (t === "double") for (const i in n) all[i] = n[i] *= 2;
+  if (t === "under" && ids.length > 1) { const low = Math.min(...ids.map(now)); if (ids.some((i) => now(i) > low)) for (const i in n) if (now(i) === low) all[i] = n[i] *= 2; }
+  if (t === "steal") { const lead = ids.filter((i) => now(i) > 0 && now(i) === Math.max(...ids.map(now))); if (lead.length === 1 && !(n[lead[0]] > 0)) for (const i in n) if (n[i] > 0 && now(lead[0]) + (all[lead[0]] ?? 0) > 0) { all[i] = n[i] = n[i] + 1; all[lead[0]] = (all[lead[0]] ?? 0) - 1; } }
+  return { ...s, g: { ...g, sc: add(g.sc, all), gain: n }, pts: add(s.pts, all) };
+};
 
 /** The rules. Pure, and only run on the device of whoever is looking after the room; everyone else receives the result. */
 export function reduce(s: State, a: Action, c: Ctx): State {
   const { by, now, on } = c;
   if (a.k === "chat") return { ...s, chat: [...s.chat, { id: uid(), f: by, t: String(a.t).slice(0, 300), at: now }].slice(-40) };
   if (a.k === "room") return { ...s, theme: a.theme ?? s.theme, decor: a.decor ?? s.decor, name: a.name ? String(a.name).slice(0, 28) : s.name, pack: a.pack ?? s.pack };
-  if (a.k === "home") return { ...s, game: null, g: null, night: s.night?.done ? null : s.night };
+  if (a.k === "lock") return { ...s, locked: !s.locked, allow: s.locked ? [] : s.allow };
+  if (a.k === "let") return { ...s, allow: [...s.allow, String(a.id)].slice(-20) };
+  if (a.k === "about") return { ...s, about: String(a.t ?? "").trim().slice(0, 120) };
+  if (a.k === "line") { const G = gameOf(a.g), n = s.p.filter((p) => on.includes(p.id)).length; return G && !s.game && n >= G.min && n <= G.max ? { ...s, lineup: { g: a.g, by, ready: [by], wild: false, sudden: false } } : s; }
+  if (a.k === "unline") return { ...s, lineup: null };
+  if (a.k === "twist") return s.lineup && ["wild", "sudden"].includes(a.w) ? { ...s, lineup: { ...s.lineup, [a.w]: !s.lineup[a.w as "wild"] } } : s;
+  if (a.k === "ready" || a.k === "go") {
+    const l = s.lineup; if (!l) return s; const ready = a.k === "go" ? l.ready : l.ready.includes(by) ? l.ready.filter((i) => i !== by) : [...l.ready, by], here = s.p.filter((p) => on.includes(p.id));
+    if (a.k === "ready" && !here.every((p) => ready.includes(p.id))) return { ...s, lineup: { ...l, ready } };
+    const n = reduce({ ...s, lineup: null }, { k: "game", g: l.g, wild: l.wild, sudden: l.sudden }, { ...c, by: l.by }); return n.game ? n : { ...s, lineup: { ...l, ready } };
+  }
+  if (a.k === "home") return { ...s, lineup: null, game: null, g: null, night: s.night?.done ? null : s.night };
   if (a.k === "tune") return { ...s, tune: a.t ? { k: String(a.t).slice(0, 12), at: now } : null };
   if (a.k === "zero") return { ...s, pts: {} };
   if (a.k === "drop") return { ...s, p: s.p.filter((p) => p.id !== a.id) };
@@ -132,13 +157,13 @@ export function reduce(s: State, a: Action, c: Ctx): State {
     else if (!n || (s.g && !s.g.over)) return s;
     else if (a.k === "nighttie") { if (!n.done) return s; n = { ...n, done: false, games: [...n.games, one((["maths", "scramble", "emoji"] as GameId[]))], i: n.games.length }; }
     else { let i = s.game ? n.i + 1 : n.i; while (i < n.games.length && !fits(n.games[i])) i++; if (i >= n.games.length) return { ...s, game: null, g: null, night: { ...n, i, done: true } }; n = { ...n, i }; }
-    const id = n.games[n.i], g = start(id, s, c); return { ...s, night: n, game: id, g, used: id === "draw" ? [...s.used, ...g.opts].slice(-45) : s.used };
+    const id = n.games[n.i], g = start(id, s, c); return { ...s, lineup: null, night: n, game: id, g, used: id === "draw" ? [...s.used, ...g.opts].slice(-45) : s.used };
   }
   if (a.k === "nightend") return s.night ? { ...s, game: null, g: null, night: null } : s;
   if (a.k === "game") {
     const G = gameOf(a.g), here = s.p.filter((p) => on.includes(p.id)).length;
     if (a.g !== "photo" && (!G || here < G.min || here > G.max)) return s;
-    const g = start(a.g, s, c); return { ...s, game: a.g, g, used: a.g === "draw" ? [...s.used, ...g.opts].slice(-45) : s.used };
+    const g = { ...start(a.g, s, c), ...(a.wild && WILD.includes(a.g) ? { wild: 1 + Math.floor(Math.random() * 5) } : {}), ...(a.sudden && SUDDEN.includes(a.g) ? { sudden: true } : {}) }; return { ...s, lineup: null, game: a.g, g, used: a.g === "draw" ? [...s.used, ...g.opts].slice(-45) : s.used };
   }
   const g = s.g; if (!s.game || !g || g.over) return s;
   const setG = (x: any): State => ({ ...s, g: { ...g, ...x } });
@@ -184,11 +209,12 @@ export function reduce(s: State, a: Action, c: Ctx): State {
   }
   if ("m" in g && "tries" in g) {
     if (a.k === "say" && !g.show && a.r === g.r && norm(a.t)) {
+      if (g.tied && !g.tied.includes(by)) return s;
       const x = norm(a.t), ok = g.a.some((y: string) => norm(y) === x), tries = [...g.tries, { f: by, t: String(a.t).slice(0, 40), ok }].slice(-12);
       return ok ? gain(s, { ...g, tries, show: true, win: by }, { [by]: 1 }) : setG({ tries });
     }
     if (a.k === "tick" && !g.show && now >= g.end) return setG({ show: true });
-    if (a.k === "next" && g.show && a.r === g.r) { const n = { ...g, r: g.r + 1, ids: all() }; return n.r >= g.n ? finish(s, g) : { ...s, g: raceRound(n, now) }; }
+    if (a.k === "next" && g.show && a.r === g.r) { const n = { ...g, r: g.r + 1, ids: all() }, tied = top(g.sc).filter((i) => on.includes(i)), more = g.sudden && n.r < g.n + 6 && (g.m === "maths" || g.qs[n.r]) && tied.length > 1; return n.r >= g.n && !more ? finish(s, g) : { ...s, g: raceRound(n.r >= g.n ? { ...n, tied, wild: 0 } : n, now) }; }
   }
   if (s.game === "pairs") {
     const who = g.ids[g.turn % g.ids.length], two = g.open.length === 2;
