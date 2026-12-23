@@ -27,3 +27,12 @@ export async function friends(me: string): Promise<Friend[]> {
 }
 export async function saveStats(id: string) { await sb.from("user_stats").upsert({ id, data: stats(), updated_at: new Date().toISOString() }); }
 export const oops = (e: any): string => { const m = String(e?.message ?? e); return /fetch|network/i.test(m) ? "Can't reach the server. Check your internet and try again." : /Invalid login/i.test(m) ? "That email and password don't match." : /already registered/i.test(m) ? "There's already an account with that email. Sign in instead." : /not confirmed/i.test(m) ? "Open the link in the email we sent you first, then sign in." : /rate limit/i.test(m) ? "Too many tries just now. Wait a few minutes." : /duplicate|unique/i.test(m) ? "That's already taken or already done." : m; };
+
+export type Shared = { id: string; name: string; owner: string };
+export const myAlbums = async (): Promise<Shared[]> => (await sb.from("albums").select("id,name,owner").order("created_at", { ascending: false })).data ?? [];
+/** Puts a picture in an online album. Only people in that album can open it. */
+export async function addToAlbum(me: string, album: string, blob: Blob, caption = "") {
+  let b = blob; if (b.size > 1.5e6) { const { fromFile, toBlob } = await import("./booth"); b = await toBlob(await fromFile(b), "image/jpeg"); }
+  const path = `${album}/${me}/${crypto.randomUUID()}.${b.type === "image/png" ? "png" : "jpg"}`, u = await sb.storage.from("photos").upload(path, b, { contentType: b.type }); if (u.error) throw u.error;
+  const r = await sb.from("photos").insert({ album, path, caption }); if (r.error) throw r.error;
+}

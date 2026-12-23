@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-export const NAVY = "#33474F", RED = "#CF7F68";
+export const NAVY = "#302B3D", RED = "#E0628F";
 const BIG = '"Bagel Fat One"', TXT = '"Hanken Grotesk Variable"';
 
 export function makeRenderer(canvas: HTMLCanvasElement) {
@@ -70,7 +70,7 @@ export class Tin3D {
     this.body.add(new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 72), m));
     this.label = new THREE.MeshPhysicalMaterial({ map: labelArt(hex), roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.25 });
     const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.997, 0.997, 1.7, 72, 1, true), this.label); lab.rotation.y = Math.PI; this.body.add(lab);
-    const ink = new THREE.MeshPhysicalMaterial({ color: "#26363d", roughness: 0.12, clearcoat: 1 });
+    const ink = new THREE.MeshPhysicalMaterial({ color: "#231F2E", roughness: 0.12, clearcoat: 1 });
     for (const s of [-1, 1]) {
       const e = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(0.115, 28, 20), ink), h = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), new THREE.MeshBasicMaterial({ color: "#fff" }));
       b.scale.z = 0.55; h.position.set(0.035, 0.045, 0.05); e.add(b, h); e.userData.a = s * 0.33; this.eyes.push(e); this.body.add(e);
@@ -106,7 +106,7 @@ export function plate(text: string, w: number, h: number, bg: string, size: numb
 export function pencil() {
   const g = new THREE.Group(), add = (geo: THREE.BufferGeometry, color: string, y: number, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color, roughness: 0.35, clearcoat: 0.7, flatShading: true, ...o })); m.position.y = y; g.add(m); };
   add(new THREE.ConeGeometry(0.045, 0.13, 18).rotateX(Math.PI), NAVY, 0.065); add(new THREE.CylinderGeometry(0.15, 0.045, 0.32, 18), "#EBC593", 0.29, { flatShading: false, clearcoat: 0 });
-  add(new THREE.CylinderGeometry(0.15, 0.15, 1.75, 6), RED, 1.325); add(new THREE.CylinderGeometry(0.155, 0.155, 0.2, 24), "#dde4e8", 2.3, { metalness: 1, flatShading: false }); add(new THREE.CylinderGeometry(0.14, 0.15, 0.2, 24), "#E0A9A6", 2.5, { flatShading: false, clearcoat: 0 });
+  add(new THREE.CylinderGeometry(0.15, 0.15, 1.75, 6), RED, 1.325); add(new THREE.CylinderGeometry(0.155, 0.155, 0.2, 24), "#dde4e8", 2.3, { metalness: 1, flatShading: false }); add(new THREE.CylinderGeometry(0.14, 0.15, 0.2, 24), "#F49BBE", 2.5, { flatShading: false, clearcoat: 0 });
   return shade(g) as THREE.Group;
 }
 
@@ -135,7 +135,7 @@ export class Rope {
   mesh: THREE.Mesh; amp = 0; pull = new THREE.Vector2(); private seg = 56; private rad = 8; private p = new THREE.Vector3(); private q = new THREE.Vector3();
   constructor() {
     const geo = new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(), new THREE.Vector3(1, 0, 0)), this.seg, 0.05, this.rad);
-    const map = tex(64, 64, (c) => { c.fillStyle = "#D98B74"; c.fillRect(0, 0, 64, 64); c.strokeStyle = "#B9674F"; c.lineWidth = 13; for (const o of [-64, 0, 64]) { c.beginPath(); c.moveTo(o, 64); c.lineTo(o + 64, 0); c.stroke(); } });
+    const map = tex(64, 64, (c) => { c.fillStyle = "#EE7FA6"; c.fillRect(0, 0, 64, 64); c.strokeStyle = "#D94F80"; c.lineWidth = 13; for (const o of [-64, 0, 64]) { c.beginPath(); c.moveTo(o, 64); c.lineTo(o + 64, 0); c.stroke(); } });
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(26, 1);
     this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.75 })); this.mesh.castShadow = true; this.mesh.frustumCulled = false;
   }
@@ -157,7 +157,7 @@ export class Rope {
 }
 export function heart() {
   const s = new THREE.Shape(); s.moveTo(0, -0.3); s.bezierCurveTo(-0.55, 0.05, -0.36, 0.45, 0, 0.18); s.bezierCurveTo(0.36, 0.45, 0.55, 0.05, 0, -0.3);
-  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelSize: 0.06, bevelThickness: 0.07, bevelSegments: 6, curveSegments: 20 }).center(), new THREE.MeshPhysicalMaterial({ color: "#D9868A", roughness: 0.15, clearcoat: 1 }));
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelSize: 0.06, bevelThickness: 0.07, bevelSegments: 6, curveSegments: 20 }).center(), new THREE.MeshPhysicalMaterial({ color: "#F2608F", roughness: 0.15, clearcoat: 1 }));
   m.castShadow = true; return m;
 }
 export function dispose(scene: THREE.Scene, r: THREE.WebGLRenderer) {

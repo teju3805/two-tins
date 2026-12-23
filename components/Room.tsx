@@ -18,11 +18,11 @@ import { NightEnd, NightSetup } from "./Night";
 import { OwnQuestions } from "./MoreGames";
 import { friends, sb, useMe, type Friend } from "@/lib/sb";
 
-export const THEMES: Record<string, { name: string; wall: string; floor: string }> = { morning: { name: "Morning", wall: "#DDE9E4", floor: "#C7D8CF" }, seaside: { name: "Seaside", wall: "#C9DCE6", floor: "#EADFC2" }, library: { name: "Library", wall: "#D8D3E8", floor: "#BDB4D2" }, bakery: { name: "Bakery", wall: "#F3E6BF", floor: "#E2CFA0" }, blush: { name: "Sunset", wall: "#EFD3CF", floor: "#DDB8B2" }, night: { name: "Late night", wall: "#4A6670", floor: "#38505A" } };
+export const THEMES: Record<string, { name: string; wall: string; floor: string }> = { morning: { name: "Morning", wall: "#FBE3EC", floor: "#C7D8CF" }, seaside: { name: "Seaside", wall: "#B9D8FF", floor: "#EADFC2" }, library: { name: "Library", wall: "#D9D1F2", floor: "#BDB4D2" }, bakery: { name: "Bakery", wall: "#FFE09A", floor: "#E2CFA0" }, blush: { name: "Sunset", wall: "#F7B8D0", floor: "#DDB8B2" }, night: { name: "Late night", wall: "#5B4F8C", floor: "#443A6B" } };
 const DECOR: Record<string, string> = { plant: "Plant", lamp: "Lamp", lights: "Fairy lights", cat: "Cat", rug: "Rug" };
 const POPS = ["❤️", "😂", "😮", "👏", "😴"];
 const localTime = (tz: number, t: number) => new Date(t + tz * 60000).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).toLowerCase();
-const skyOf = (tz: number, t: number) => { const h = new Date(t + tz * 60000).getUTCHours(); return h < 5 || h >= 20 ? "#3C5560" : h < 7 ? "#EBC4B4" : h < 17 ? "#BBD8E6" : "#E8B79A"; };
+const skyOf = (tz: number, t: number) => { const h = new Date(t + tz * 60000).getUTCHours(); return h < 5 || h >= 20 ? "#3B3560" : h < 7 ? "#FBD0C0" : h < 17 ? "#B9D8FF" : "#FFC59A"; };
 type Pop = { k: number; f: string; e: string }; type Pic = { k: number; f: string; d: string; c: string };
 
 export function RoomView({ code, me, leave }: { code: string; me: Profile; leave: () => void }) {
@@ -34,7 +34,7 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
   useEffect(() => { if (!s) return; try { const l = JSON.parse(localStorage.getItem("tt:rooms") || "[]").filter((r: any) => r.code !== code); localStorage.setItem("tt:rooms", JSON.stringify([{ code, name: s.name, at: Date.now() }, ...l].slice(0, 6))); } catch {} }, [code, s?.name]); // eslint-disable-line
   const talk = (s?.chat.length ? s.chat.at(-1)!.id : "") + pics.length, total = (s?.chat.length ?? 0) + pics.length;
   useEffect(() => { if (panel === "chat") setRead(total); }, [panel, talk]); // eslint-disable-line
-  const capture = async () => { setSnapErr(""); try { const b = await nodeToBlob(shot.current!, { pixelRatio: 2, backgroundColor: "#E6EEEA", filter: (n) => !(n as HTMLElement).dataset?.skip }); if (!b) throw 0; setSnap({ blob: b, url: URL.createObjectURL(b) }); twang(440); } catch { setSnapErr("That didn't come out. Try once more."); } };
+  const capture = async () => { setSnapErr(""); try { const b = await nodeToBlob(shot.current!, { pixelRatio: 2, backgroundColor: "#FDF6EE", filter: (n) => !(n as HTMLElement).dataset?.skip }); if (!b) throw 0; setSnap({ blob: b, url: URL.createObjectURL(b) }); twang(440); } catch { setSnapErr("That didn't come out. Try once more."); } };
 
   if (room.full) return <Shell leave={leave}><section className="panel"><h2>This room is full.</h2><p>Rooms hold ten people. Someone has to leave first, or you can make another.</p><a className="btn" href="/play">Go to Hangout</a></section></Shell>;
   if (!s) return <Shell leave={leave}><section className="panel"><h2>Following the string.</h2><p role="status">{room.up ? "Waiting for the person who made this room. They need to have it open, so give them a nudge." : "Getting you connected. If this takes a while, check your internet."}</p></section></Shell>;
@@ -70,12 +70,12 @@ function moodOf(s: State, id: string): Mood {
 }
 function Decor({ decor, sky }: { decor: string[]; sky: string }) {
   const has = (d: string) => decor.includes(d);
-  return <svg className="decor" viewBox="0 0 1000 300" aria-hidden="true"><rect x="-1000" y="232" width="3000" height="80" fill="var(--floor)" /><g transform="translate(430 34)"><rect width="140" height="112" rx="10" fill="#FDFDFB" /><rect x="9" y="9" width="122" height="94" rx="4" fill={sky} /><circle cx="96" cy="38" r="14" fill="#F8EBC2" /><path d="M9 84c26-22 46-8 62-18s40 0 60-8v45H9z" fill="#93BFA3" opacity=".7" /><path d="M70 9v94M9 56h122" stroke="#FDFDFB" strokeWidth="6" /></g>
-    {has("lights") && <g><path d="M-200 14C0 70 160 10 300 40s240 24 400-4 240 40 500-10" fill="none" stroke="#33474F" strokeWidth="2" opacity=".5" />{Array.from({ length: 22 }, (_, i) => <circle key={i} className="bulb" style={{ animationDelay: `${(i % 5) * 0.7}s` }} cx={-60 + i * 52} cy={34 + Math.sin(i * 1.1) * 9} r="6" fill={["#F3E6BF", "#EFD3CF", "#C9DCE6"][i % 3]} />)}</g>}
-    {has("plant") && <g transform="translate(330 150)"><path d="M30 62C4 40 2 14 10 0c14 10 22 30 20 62zm0 0C34 26 48 8 66 4c2 20-12 44-36 58zm0 0C16 50-6 48-16 54c8 14 26 18 46 8z" fill="#6FA585" /><path d="M8 60h46l-6 36H14z" fill="#CF9A83" /></g>}
-    {has("lamp") && <g transform="translate(630 96)"><path d="M10 0h50l16 44H-6z" fill="#F3E6BF" /><path d="M35 44v104M12 150h46" stroke="#33474F" strokeWidth="5" strokeLinecap="round" /><path d="M-6 44h82l60 104H-66z" fill="#F8EBC2" opacity=".25" /></g>}
-    {has("rug") && <ellipse cx="500" cy="270" rx="330" ry="24" fill="#FDFDFB" opacity=".55" />}
-    {has("cat") && <g transform="translate(722 196)"><path d="M10 52c-8-30 6-42 26-42s38 14 34 42z" fill="#6B7F88" /><path d="M0 22 4 2l12 10h10L38 2l4 20c0 14-10 20-21 20S0 36 0 22z" fill="#7D929B" /><path d="M12 22q4 4 8 0M24 22q4 4 8 0" stroke="#26363D" strokeWidth="2.500" fill="none" strokeLinecap="round" /><path className="tail" d="M70 50c24 0 22-24 10-26" stroke="#6B7F88" strokeWidth="9" fill="none" strokeLinecap="round" /></g>}</svg>;
+  return <svg className="decor" viewBox="0 0 1000 300" aria-hidden="true"><rect x="-1000" y="232" width="3000" height="80" fill="var(--floor)" /><g transform="translate(430 34)"><rect width="140" height="112" rx="10" fill="#FFFEFB" /><rect x="9" y="9" width="122" height="94" rx="4" fill={sky} /><circle cx="96" cy="38" r="14" fill="#FFF0C4" /><path d="M9 84c26-22 46-8 62-18s40 0 60-8v45H9z" fill="#9BD3A0" opacity=".7" /><path d="M70 9v94M9 56h122" stroke="#FFFEFB" strokeWidth="6" /></g>
+    {has("lights") && <g><path d="M-200 14C0 70 160 10 300 40s240 24 400-4 240 40 500-10" fill="none" stroke="#302B3D" strokeWidth="2" opacity=".5" />{Array.from({ length: 22 }, (_, i) => <circle key={i} className="bulb" style={{ animationDelay: `${(i % 5) * 0.7}s` }} cx={-60 + i * 52} cy={34 + Math.sin(i * 1.1) * 9} r="6" fill={["#FFE09A", "#F7B8D0", "#B9D8FF"][i % 3]} />)}</g>}
+    {has("plant") && <g transform="translate(330 150)"><path d="M30 62C4 40 2 14 10 0c14 10 22 30 20 62zm0 0C34 26 48 8 66 4c2 20-12 44-36 58zm0 0C16 50-6 48-16 54c8 14 26 18 46 8z" fill="#6DBB79" /><path d="M8 60h46l-6 36H14z" fill="#CF9A83" /></g>}
+    {has("lamp") && <g transform="translate(630 96)"><path d="M10 0h50l16 44H-6z" fill="#FFE09A" /><path d="M35 44v104M12 150h46" stroke="#302B3D" strokeWidth="5" strokeLinecap="round" /><path d="M-6 44h82l60 104H-66z" fill="#FFF0C4" opacity=".25" /></g>}
+    {has("rug") && <ellipse cx="500" cy="270" rx="330" ry="24" fill="#FFFEFB" opacity=".55" />}
+    {has("cat") && <g transform="translate(722 196)"><path d="M10 52c-8-30 6-42 26-42s38 14 34 42z" fill="#6B7F88" /><path d="M0 22 4 2l12 10h10L38 2l4 20c0 14-10 20-21 20S0 36 0 22z" fill="#7D929B" /><path d="M12 22q4 4 8 0M24 22q4 4 8 0" stroke="#231F2E" strokeWidth="2.500" fill="none" strokeLinecap="round" /><path className="tail" d="M70 50c24 0 22-24 10-26" stroke="#6B7F88" strokeWidth="9" fill="none" strokeLinecap="round" /></g>}</svg>;
 }
 export function Share({ link, name }: { link: string; name: string }) {
   const [ok, setOk] = useState(false);

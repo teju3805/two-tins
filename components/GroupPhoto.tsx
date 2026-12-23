@@ -19,7 +19,7 @@ export function GroupPhoto({ room }: { room: Room }) {
       const ms = g.at - room.now(); setLeft(Math.max(0, Math.ceil(ms / 1000))); if (ms > 0 || done) return; done = true; clearInterval(t);
       if (stream.current && vid.current?.videoWidth) { const d = small(grab(vid.current)); pics.current[room.id] = d; room.send({ t: "pic", n: g.shot, d }); }
       setBusy(true);
-      setTimeout(async () => { const list = await Promise.all(s.p.filter((p) => room.on.includes(p.id)).map(async (p) => { let img: HTMLImageElement | undefined; if (pics.current[p.id]) { img = new Image(); img.src = pics.current[p.id]; await img.decode().catch(() => { img = undefined; }); } return { name: p.name, img, tin: TINS[p.tin]?.hex ?? "#EBCB7B" }; })); const b = await toBlob(await together(list, s.name), "image/jpeg"); setOut({ blob: b, url: URL.createObjectURL(b) }); setBusy(false); track("group"); }, 2600);
+      setTimeout(async () => { const list = await Promise.all(s.p.filter((p) => room.on.includes(p.id)).map(async (p) => { let img: HTMLImageElement | undefined; if (pics.current[p.id]) { img = new Image(); img.src = pics.current[p.id]; await img.decode().catch(() => { img = undefined; }); } return { name: p.name, img, tin: TINS[p.tin]?.hex ?? "#FFD36E" }; })); const b = await toBlob(await together(list, s.name), "image/jpeg"); setOut({ blob: b, url: URL.createObjectURL(b) }); setBusy(false); track("group"); }, 2600);
     }, 100);
     return () => clearInterval(t);
   }, [g.shot]); // eslint-disable-line

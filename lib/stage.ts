@@ -15,10 +15,10 @@ type Pose = ReturnType<typeof pose>;
 export async function mountStory(canvas: HTMLCanvasElement, sections: HTMLElement[]) {
   await loadFonts();
   const { r, scene, cam, key } = makeRenderer(canvas), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const A = new Tin3D("#EBCB7B"), B = new Tin3D("#E0A9A6"), rope = new Rope(), love = heart(), pen = pencil(), draw = sketch(RICK), drawG = new THREE.Group();
-  const cards = [["What does Meera order at 1am?", "#FFFDF6"], ["Which superpower would Kabir pick?", "#C9DCE6"], ["How does Meera say sorry?", "#F3E6BF"], ["What annoys Kabir the most?", "#FFFDF6"]].map(([t, c]) => plate(t, 1.75, 1.15, c, 78));
-  const tiles = [plate("moon", 1.7, 0.8, "#EBCB7B", 150, true), plate("bonfire", 1.9, 0.8, "#E0A9A6", 150, true), plate("campfire!", 2.6, 1, "#FFFDF6", 112, true)];
-  const table = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.96, 0.12, 80), new THREE.MeshPhysicalMaterial({ color: "#C9DCE6", roughness: 0.25, clearcoat: 1 })); table.receiveShadow = table.castShadow = true;
+  const A = new Tin3D("#FFD36E"), B = new Tin3D("#F49BBE"), rope = new Rope(), love = heart(), pen = pencil(), draw = sketch(RICK), drawG = new THREE.Group();
+  const cards = [["What does Meera order at 1am?", "#FFFDF6"], ["Which superpower would Kabir pick?", "#B9D8FF"], ["How does Meera say sorry?", "#FFE09A"], ["What annoys Kabir the most?", "#FFFDF6"]].map(([t, c]) => plate(t, 1.75, 1.15, c, 78));
+  const tiles = [plate("moon", 1.7, 0.8, "#FFD36E", 150, true), plate("bonfire", 1.9, 0.8, "#F49BBE", 150, true), plate("campfire!", 2.6, 1, "#FFFDF6", 112, true)];
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.96, 0.12, 80), new THREE.MeshPhysicalMaterial({ color: "#B9D8FF", roughness: 0.25, clearcoat: 1 })); table.receiveShadow = table.castShadow = true;
   drawG.add(draw.g, pen); scene.add(A.g, B.g, rope.mesh, love, drawG, table, ...cards, ...tiles);
 
   const f = { rope: 0, sag: 0.9, love: -1, lid: 0, cards: 0, draw: 0, dg: 0, tiles: 0, meet: 0, table: 0 };
@@ -68,7 +68,7 @@ export async function mountStory(canvas: HTMLCanvasElement, sections: HTMLElemen
   }
   const where = () => {
     const y = scrollY; let i = 0; while (i < tops.length - 1 && y >= tops[i + 1]) i++;
-    return i >= tops.length - 1 ? i : i + Math.max(0, (y - tops[i]) / (tops[i + 1] - tops[i]));
+    return i >= tops.length - 1 ? i + Math.max(0, Math.min(0.47, ((y - tops[i]) / innerHeight) * 0.6)) : i + Math.max(0, (y - tops[i]) / (tops[i + 1] - tops[i]));
   };
 
   // Touching the tins and the string
@@ -82,7 +82,7 @@ export async function mountStory(canvas: HTMLCanvasElement, sections: HTMLElemen
     return false;
   };
   const hit = (e: PointerEvent) => {
-    if ((e.target as Element).closest?.("a,button")) return -1;
+    if ((e.target as Element).closest?.("a,button,.sticker,.rest,.nav")) return -1;
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / canvas.clientHeight) * 2), cam);
     const h = ray.intersectObjects([A.body, B.body], true)[0]; if (!h) return onRope(e) ? 2 : -1;
     let o: THREE.Object3D | null = h.object; while (o) { if (o === A.body) return 0; if (o === B.body) return 1; o = o.parent; } return -1;
@@ -116,6 +116,7 @@ export async function mountStory(canvas: HTMLCanvasElement, sections: HTMLElemen
   }
   function frame() {
     if (!alive) return; raf = requestAnimationFrame(frame);
+    if (sections[sections.length - 1].getBoundingClientRect().bottom < 0) return;
     const t = (performance.now() - t0) / 1000, want = where(), dt = Math.min(0.25, t - lastT); lastT = t;
     // Struggling phones get a softer picture rather than a laggy one.
     slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 45 && sharp > 0.55) { sharp *= 0.75; slow = 0; resize(); }

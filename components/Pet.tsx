@@ -7,14 +7,14 @@ import { twang } from "./Thread";
 
 const KINDS: [string, string][] = [["cat", "Cat"], ["duck", "Duck"], ["frog", "Frog"]];
 export function PetArt({ kind, hat = "", sad, hop }: { kind: string; hat?: string; sad?: boolean; hop?: number }) {
-  const eye = (x: number, y: number) => <><circle cx={x} cy={y} r="4" fill="#26363D" /><circle cx={x + 1.2} cy={y - 1.4} r="1.300" fill="#fff" /></>, top = kind === "frog" ? 20 : 14;
+  const eye = (x: number, y: number) => <><circle cx={x} cy={y} r="4" fill="#231F2E" /><circle cx={x + 1.2} cy={y - 1.4} r="1.300" fill="#fff" /></>, top = kind === "frog" ? 20 : 14;
   return <motion.svg viewBox="0 0 100 100" className="petart" aria-hidden="true" key={hop} initial={hop ? { y: 0 } : false} animate={hop ? { y: [0, -22, 0, -9, 0] } : {}} transition={{ duration: 0.8 }}>
-    {kind === "cat" && <g><path className="tail" d="M74 78c24 0 20-26 8-26" stroke="#8E9FA6" strokeWidth="8" fill="none" strokeLinecap="round" /><ellipse cx="50" cy="74" rx="28" ry="20" fill="#A7B6BC" /><path d="M24 40 28 14l14 12h16l14-12 4 26c0 16-11 24-26 24S24 56 24 40z" fill="#B9C6CB" /><path d="M46 46h8l-4 5z" fill="#CF7F68" /></g>}
-    {kind === "duck" && <g><ellipse cx="50" cy="72" rx="32" ry="21" fill="#EBCB7B" /><path d="M30 70c8 12 24 12 30 2" fill="none" stroke="#D6B25C" strokeWidth="4" strokeLinecap="round" /><circle cx="50" cy="38" r="24" fill="#F0D68F" /><path d="M39 45q11-7 22 0-3 9-11 9t-11-9z" fill="#D99A6C" /></g>}
-    {kind === "frog" && <g><ellipse cx="50" cy="74" rx="32" ry="18" fill="#7FB293" /><circle cx="33" cy="28" r="12" fill="#93BFA3" /><circle cx="67" cy="28" r="12" fill="#93BFA3" /><ellipse cx="50" cy="46" rx="33" ry="22" fill="#93BFA3" /></g>}
+    {kind === "cat" && <g><path className="tail" d="M74 78c24 0 20-26 8-26" stroke="#8E9FA6" strokeWidth="8" fill="none" strokeLinecap="round" /><ellipse cx="50" cy="74" rx="28" ry="20" fill="#A7B6BC" /><path d="M24 40 28 14l14 12h16l14-12 4 26c0 16-11 24-26 24S24 56 24 40z" fill="#B9C6CB" /><path d="M46 46h8l-4 5z" fill="#E0628F" /></g>}
+    {kind === "duck" && <g><ellipse cx="50" cy="72" rx="32" ry="21" fill="#FFD36E" /><path d="M30 70c8 12 24 12 30 2" fill="none" stroke="#D6B25C" strokeWidth="4" strokeLinecap="round" /><circle cx="50" cy="38" r="24" fill="#F0D68F" /><path d="M39 45q11-7 22 0-3 9-11 9t-11-9z" fill="#FFB46B" /></g>}
+    {kind === "frog" && <g><ellipse cx="50" cy="74" rx="32" ry="18" fill="#7FB293" /><circle cx="33" cy="28" r="12" fill="#9BD3A0" /><circle cx="67" cy="28" r="12" fill="#9BD3A0" /><ellipse cx="50" cy="46" rx="33" ry="22" fill="#9BD3A0" /></g>}
     {kind === "frog" ? <>{eye(33, 27)}{eye(67, 27)}</> : <>{eye(40, 38)}{eye(60, 38)}</>}
-    {kind !== "duck" && <path d={sad ? "M42 59q8-6 16 0" : "M42 55q8 7 16 0"} fill="none" stroke="#26363D" strokeWidth="2.600" strokeLinecap="round" />}
-    {hat === "bow" && <path d={`M50 ${top}l-15-9v18zM50 ${top}l15-9v18z`} fill="#E0A9A6" />}{hat === "party" && <g><path d={`M38 ${top + 6} 50 ${top - 20} 62 ${top + 6}z`} fill="#8FB5CF" /><circle cx="50" cy={top - 19} r="4" fill="#EBCB7B" /></g>}{hat === "crown" && <path d={`M34 ${top + 6}V${top - 12}l9 8 7-12 7 12 9-8v18z`} fill="#EBCB7B" />}
+    {kind !== "duck" && <path d={sad ? "M42 59q8-6 16 0" : "M42 55q8 7 16 0"} fill="none" stroke="#231F2E" strokeWidth="2.600" strokeLinecap="round" />}
+    {hat === "bow" && <path d={`M50 ${top}l-15-9v18zM50 ${top}l15-9v18z`} fill="#F49BBE" />}{hat === "party" && <g><path d={`M38 ${top + 6} 50 ${top - 20} 62 ${top + 6}z`} fill="#9CC4FA" /><circle cx="50" cy={top - 19} r="4" fill="#FFD36E" /></g>}{hat === "crown" && <path d={`M34 ${top + 6}V${top - 12}l9 8 7-12 7 12 9-8v18z`} fill="#FFD36E" />}
   </motion.svg>;
 }
 export function PetBox({ room }: { room: Room }) {

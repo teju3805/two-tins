@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { newId, type Room, type Stroke } from "@/lib/useRoom";
 
-export const PENS: [string, string][] = [["#33474F", "Charcoal"], ["#CF7F68", "Clay"], ["#E3B64E", "Yellow"], ["#6FA585", "Green"], ["#6E9FC0", "Blue"], ["#FFFFFF", "Eraser"]];
+export const PENS: [string, string][] = [["#302B3D", "Charcoal"], ["#E0628F", "Clay"], ["#E3B64E", "Yellow"], ["#6DBB79", "Green"], ["#9CC4FA", "Blue"], ["#FFFFFF", "Eraser"]];
 export function Pad({ room, gkey, live, color, width, strokes }: { room: Room; gkey: string; live: boolean; color: string; width: number; strokes: () => Stroke[] }) {
   const cv = useRef<HTMLCanvasElement>(null), cur = useRef<Stroke | null>(null), sent = useRef(0), t = useRef(0);
   const paint = () => {

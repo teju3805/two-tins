@@ -89,5 +89,5 @@ export function Thread({ sag = 1.05, slack = false, drop = 999 }: { sag?: number
     addEventListener("tt:ride", onRide);
     return () => { cancelAnimationFrame(raf); io.disconnect(); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("tt:ride", onRide); };
   }, []);
-  return <svg ref={svg} className="thread" aria-hidden="true"><path fill="none" stroke="#CF7F68" strokeWidth="4" strokeLinecap="round" /><g /></svg>;
+  return <svg ref={svg} className="thread" aria-hidden="true"><path fill="none" stroke="#E0628F" strokeWidth="4" strokeLinecap="round" /><g /></svg>;
 }
