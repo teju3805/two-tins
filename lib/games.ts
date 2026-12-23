@@ -29,3 +29,6 @@ export const CATS: Cat[] = ["Quick play", "Know your people", "Chaos", "Just us"
 /** Games that reach an ending by themselves, so they can be part of a Game Night. */
 export const NIGHT: GameId[] = ["rps", "wyr", "know", "likely", "imposter", "draw", "wrong", "meme", "emoji", "match", "trivia", "scramble", "pairs", "film", "maths"];
 export const gameOf = (id: string) => GAMES.find((g) => g.id === id);
+
+/** Roughly how long a round of each game takes, in minutes. */
+export const MINS: Record<string, number> = { ttt: 2, c4: 4, rps: 2, wyr: 5, know: 6, likely: 5, tod: 10, imposter: 6, draw: 8, wrong: 6, meme: 7, emoji: 5, story: 5, brain: 4, match: 5, lane: 10, wheel: 1, trivia: 5, scramble: 4, pairs: 5, film: 5, maths: 3 };

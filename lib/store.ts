@@ -15,12 +15,14 @@ export type Ev = "played" | "won" | "photo" | "answered" | "dare" | "chat" | "ro
 export type PastNight = { id: string; at: number; room: string; games: string[]; rows: { name: string; n: number }[]; win: string };
 export const nights = (): PastNight[] => { try { return JSON.parse(localStorage.getItem("tt:nights") || "[]"); } catch { return []; } };
 export const saveNight = (n: PastNight) => localStorage.setItem("tt:nights", JSON.stringify([n, ...nights().filter((x) => x.id !== n.id)].slice(0, 20)));
-type Stats = { all: Partial<Record<Ev, number>>; day: string; today: Partial<Record<Ev, number>>; streak: number; last: string };
+type Stats = { all: Partial<Record<Ev, number>>; day: string; today: Partial<Record<Ev, number>>; streak: number; last: string; wk?: string; week?: Partial<Record<Ev, number>> };
 const dayOf = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const blank = (): Stats => ({ all: {}, day: dayOf(), today: {}, streak: 0, last: "" });
-export function stats(): Stats { try { const s = JSON.parse(localStorage.getItem("tt:stats") || "null") as Stats; if (!s) return blank(); if (s.day !== dayOf()) { s.day = dayOf(); s.today = {}; } const y = new Date(); y.setDate(y.getDate() - 1); if (s.last !== dayOf() && s.last !== dayOf(y)) s.streak = 0; return s; } catch { return blank(); } }
+/** The Monday this week began on. */
+export const weekOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayOf(d); };
+const blank = (): Stats => ({ all: {}, day: dayOf(), today: {}, streak: 0, last: "", wk: weekOf(), week: {} });
+export function stats(): Stats { try { const s = JSON.parse(localStorage.getItem("tt:stats") || "null") as Stats; if (!s) return blank(); if (s.day !== dayOf()) { s.day = dayOf(); s.today = {}; } if (s.wk !== weekOf()) { s.wk = weekOf(); s.week = {}; } s.week ??= {}; const y = new Date(); y.setDate(y.getDate() - 1); if (s.last !== dayOf() && s.last !== dayOf(y)) s.streak = 0; return s; } catch { return blank(); } }
 export function track(e: Ev, n = 1) {
-  const s = stats(), before = daily().filter((c) => (s.today[c.e] ?? 0) >= c.n).length; s.all[e] = (s.all[e] ?? 0) + n; s.today[e] = (s.today[e] ?? 0) + n;
+  const s = stats(), before = daily().filter((c) => (s.today[c.e] ?? 0) >= c.n).length; s.all[e] = (s.all[e] ?? 0) + n; s.today[e] = (s.today[e] ?? 0) + n; s.week![e] = (s.week![e] ?? 0) + n;
   const after = daily().filter((c) => (s.today[c.e] ?? 0) >= c.n).length; if (after > before && s.last !== dayOf()) { s.streak++; s.last = dayOf(); }
   localStorage.setItem("tt:stats", JSON.stringify(s)); dispatchEvent(new Event("tt:stats"));
 }
@@ -39,3 +41,7 @@ export const toggleFav = (g: string) => { const l = favs(), n = l.includes(g) ? 
 export const today = () => dayOf();
 export type Me = { name: string; tin: string; wear?: string };
 export const whoami = () => read<Me>("tt:me", { name: "", tin: "mustard" });
+
+const WEEK: { t: string; e: Ev; n: number }[] = [{ t: "Finish twelve games", e: "played", n: 12 }, { t: "Take two group photos", e: "group", n: 2 }, { t: "Win five games", e: "won", n: 5 }, { t: "Save ten pictures", e: "photo", n: 10 }, { t: "Hang out in rooms four times", e: "room", n: 4 }, { t: "Answer fifty questions", e: "answered", n: 50 }, { t: "Do five truths or dares", e: "dare", n: 5 }];
+/** Three bigger missions, the same for everybody, new every Monday. */
+export const weekly = () => { const w = Math.floor((new Date(weekOf().split("-").map(Number).join("/")).getTime() / 864e5 + 3) / 7); return [0, 1, 2].map((i) => WEEK[(w * 3 + i) % WEEK.length]); };

@@ -14,6 +14,7 @@ import { Polaroid, Shot, Strip } from "@/components/Shot";
 import { DECOR, Den, THEMES } from "@/components/Den";
 import { Thread } from "@/components/Thread";
 import { Tin } from "@/components/Tin";
+import { Today } from "@/components/Today";
 import { GAMES, gameOf, type GameId } from "@/lib/games";
 import "./story.css";
 import "./home.css";
@@ -64,12 +65,13 @@ export default function Home() {
             {i > 0 && <svg className="edge" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true" style={{ transform: i % 2 ? undefined : "scaleX(-1)" }}><path d="M0 50C180 -12 320 92 560 52S960 0 1200 48V91H0Z" fill={s.bg} /></svg>}
             <div className={"pin pin" + i}><Floaties bits={[HERO, OVER, STRING][i]} /><div className="say-it">
               <H aria-label={s.h}>{s.h.split(" ").map((w, k) => <span key={k} aria-hidden="true">{[...w].map((c, j) => <i key={j}>{c}</i>)}</span>)}</H>
-              <p>{s.p}</p>{i === 0 && <div className="acts"><Magnet padding={50} tilt={0}><Link className="btn" href="/play#new"><Swap a="Make a room" b="Go on, then" /></Link></Magnet><Link className="btn quiet" href="/arcade"><Swap a="See the games" b="Ooh, games" /></Link></div>}
+              <p>{s.p}</p>{i === 0 && <div className="acts"><Magnet padding={50} tilt={0}><Link className="btn" href="/play#new"><Swap a="Make a room" b="Go on, then" /></Link></Magnet><Link className="btn quiet" href="/arcade"><Swap a="See the games" b="Ooh, games" /></Link><a className="btn pink" href="#surprise"><Swap a="Surprise me" b="Go on" /></a></div>}
             </div></div>
           </section>
         );
       })}</div>
       <div className="rest">
+        <Today />
         <section className="h-games"><div className="h-top"><Letters text="Pick a game." /><p>Twenty-two of them. Quizzes about each other, terrible drawings, one imposter. Point at a card to see what you're in for.</p></div>
           <motion.div className="fan" role="group" aria-label="Some of the games" initial="shut" whileInView="open" viewport={{ once: true, amount: 0.3 }}>{PICKS.map((id, i) => { const off = i - 3; return <motion.button key={id} className={"fancard f" + i + (fan === i ? " up" : "")} aria-pressed={fan === i} onPointerEnter={(e) => e.pointerType === "mouse" && setFan(i)} onFocus={() => setFan(i)} onClick={() => setFan(i)} variants={{ shut: { rotate: 0, x: `${off * -60}%`, y: 90 }, open: { rotate: off * 6, x: 0, y: Math.abs(off) ** 1.7 * 8, transition: { type: "spring", bounce: 0.35, duration: 1, delay: i * 0.05 } } }}><span><GameArt id={id} /><b>{gameOf(id)!.name}</b></span></motion.button>; })}</motion.div>
           <div className="fansay" aria-live="polite"><p key={g.id}><b>{g.name}.</b> {g.line}</p><Link className="btn butter" href="/arcade"><Swap a="Open the Arcade" b="Insert coin" /></Link></div>

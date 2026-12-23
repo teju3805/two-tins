@@ -2,7 +2,7 @@ import { DARES, EMOJI, FILMS, IMPOSTER, KNOW, LIKELY, MATCH, PAIRS, SCRAMBLE, TR
 import { gameOf, NIGHT, type GameId } from "./games";
 
 export type Player = { id: string; name: string; tin: string; tz: number; wear?: string };
-export type Chat = { id: string; f: string; t: string };
+export type Chat = { id: string; f: string; t: string; at?: number };
 /** A run of games. `base` is everyone's score when it began, so only tonight's points count. */
 export type Night = { id: string; games: GameId[]; i: number; base: Record<string, number>; teams: Record<string, 0 | 1> | null; done: boolean };
 export type Pet = { kind: string; name: string; hat: string; xp: number; food: number; fun: number; at: number };
@@ -17,7 +17,7 @@ export type Action = { k: string; [x: string]: any };
 export type Ctx = { by: string; now: number; on: string[] };
 
 export const newState = (me: Player, name: string, theme: string): State =>
-  ({ v: 1, host: me.id, term: 1, tune: null, name, theme, decor: ["plant", "lamp"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
+  ({ v: 1, host: me.id, term: 1, tune: null, name, theme, decor: ["plant", "lamp", "photos", "juke"], pack: "friends", p: [me], acks: {}, pts: {}, chat: [], game: null, g: null, used: [], night: null, pet: null, coins: 0, own: { wyr: [], truth: [] } });
 
 export const shuffle = <T,>(a: readonly T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const one = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -109,7 +109,7 @@ const gain = (s: State, g: any, m: Record<string, number>): State => ({ ...s, g:
 /** The rules. Pure, and only run on the device of whoever is looking after the room; everyone else receives the result. */
 export function reduce(s: State, a: Action, c: Ctx): State {
   const { by, now, on } = c;
-  if (a.k === "chat") return { ...s, chat: [...s.chat, { id: uid(), f: by, t: String(a.t).slice(0, 300) }].slice(-40) };
+  if (a.k === "chat") return { ...s, chat: [...s.chat, { id: uid(), f: by, t: String(a.t).slice(0, 300), at: now }].slice(-40) };
   if (a.k === "room") return { ...s, theme: a.theme ?? s.theme, decor: a.decor ?? s.decor, name: a.name ? String(a.name).slice(0, 28) : s.name, pack: a.pack ?? s.pack };
   if (a.k === "home") return { ...s, game: null, g: null, night: s.night?.done ? null : s.night };
   if (a.k === "tune") return { ...s, tune: a.t ? { k: String(a.t).slice(0, 12), at: now } : null };

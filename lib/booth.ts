@@ -4,8 +4,8 @@ import { propOf, uri } from "./props";
 export type Mode = "strip" | "polaroid" | "vintage" | "chaos" | "collage" | "plain";
 /** Anything you can drag about on a picture. x and y are its middle and s its width, all as a share of the picture. */
 export type Item = { id: number; k: "prop" | "text" | "photo"; v: string; x: number; y: number; s: number; r: number; flip?: boolean; font?: string; col?: string; edge?: boolean };
-export type Crop = { z: number; x: number; y: number; t: number };
-export type Look = { filter: string; bright: number; contrast: number; colour: number; crops: Crop[]; bg: string; paper: string; frame: string; layout: string; text: string; text2: string; date: boolean; items: Item[]; seed: number };
+export type Crop = { z: number; x: number; y: number; t: number; f?: boolean };
+export type Look = { filter: string; bright: number; contrast: number; colour: number; expo: number; blur: number; grain: number; crops: Crop[]; bg: string; paper: string; frame: string; layout: string; text: string; text2: string; date: boolean; items: Item[]; seed: number };
 type Filter = { name: string; css: string; m?: number[]; grain?: number; glow?: number; ct?: number; sat?: number; lo?: boolean; fade?: number; steps?: number; warm?: number };
 /** `css` is the quick version shown over the live camera. The rest is what the finished picture gets. */
 export const FILTERS: Record<string, Filter> = {
@@ -39,26 +39,30 @@ export const LAYOUTS: Record<number, [string, string, number[][]][]> = {
   2: [["side", "Side by side", [[0, 0, 0.5, 1, 0], [0.5, 0, 0.5, 1, 0]]], ["stack", "Stacked", [[0, 0, 1, 0.5, 0], [0, 0.5, 1, 0.5, 0]]]],
   3: [["big", "One big, two small", [[0, 0, 0.64, 1, 0], [0.64, 0, 0.36, 0.5, 0], [0.64, 0.5, 0.36, 0.5, 0]]], ["rows", "Three rows", [[0, 0, 1, 0.333, 0], [0, 0.333, 1, 0.333, 0], [0, 0.666, 1, 0.334, 0]]]],
   4: [["grid", "Grid", [[0, 0, 0.5, 0.5, 0], [0.5, 0, 0.5, 0.5, 0], [0, 0.5, 0.5, 0.5, 0], [0.5, 0.5, 0.5, 0.5, 0]]], ["hero", "One wide, three small", [[0, 0, 1, 0.62, 0], [0, 0.62, 0.333, 0.38, 0], [0.333, 0.62, 0.333, 0.38, 0], [0.666, 0.62, 0.334, 0.38, 0]]]],
+  6: [["six", "Two by three", [0, 1, 2, 3, 4, 5].map((i) => [(i % 2) * 0.5, Math.floor(i / 2) / 3, 0.5, 1 / 3, 0])], ["wide", "Three by two", [0, 1, 2, 3, 4, 5].map((i) => [(i % 3) / 3, Math.floor(i / 3) * 0.5, 1 / 3, 0.5, 0])]],
 };
-const SCRAP: Record<number, number[][]> = { 1: [[0.14, 0.12, 0.72, 0.72, -3]], 2: [[0.03, 0.05, 0.56, 0.52, -6], [0.4, 0.44, 0.56, 0.52, 5]], 3: [[0.03, 0.04, 0.52, 0.48, -6], [0.47, 0.17, 0.5, 0.46, 6], [0.15, 0.51, 0.54, 0.46, -2]], 4: [[0.03, 0.03, 0.47, 0.44, -6], [0.5, 0.06, 0.46, 0.43, 5], [0.05, 0.5, 0.46, 0.44, 4], [0.48, 0.52, 0.48, 0.44, -5]] };
+const SCRAP: Record<number, number[][]> = { 1: [[0.14, 0.12, 0.72, 0.72, -3]], 2: [[0.03, 0.05, 0.56, 0.52, -6], [0.4, 0.44, 0.56, 0.52, 5]], 3: [[0.03, 0.04, 0.52, 0.48, -6], [0.47, 0.17, 0.5, 0.46, 6], [0.15, 0.51, 0.54, 0.46, -2]], 4: [[0.03, 0.03, 0.47, 0.44, -6], [0.5, 0.06, 0.46, 0.43, 5], [0.05, 0.5, 0.46, 0.44, 4], [0.48, 0.52, 0.48, 0.44, -5]], 5: [[0.02, 0.03, 0.45, 0.4, -6], [0.52, 0.02, 0.45, 0.4, 5], [0.27, 0.3, 0.46, 0.4, -2], [0.02, 0.57, 0.45, 0.4, 5], [0.53, 0.57, 0.45, 0.4, -6]], 6: [[0.01, 0.03, 0.4, 0.36, -6], [0.32, 0.01, 0.38, 0.34, 4], [0.6, 0.05, 0.39, 0.36, 7], [0.02, 0.5, 0.39, 0.36, 6], [0.31, 0.6, 0.39, 0.36, -4], [0.6, 0.52, 0.39, 0.36, -7]] };
+/** The most photos that a set layout can hold. More than this and they go loose on the table. */
+export const SET = 6;
 /** Layouts that work for any number of pictures. */
 export const ANY: [string, string][] = [["scrap", "Scrapbook"], ["pile", "Polaroid pile"], ["free", "Freeform"]];
 const CROP: Crop = { z: 1, x: 0, y: 0, t: 0 };
 export const cropOf = (l: Look, i: number) => l.crops[i] ?? CROP;
-export const baseLook = (mode: Mode, n = 1): Look => ({ filter: mode === "vintage" ? "disposable" : "none", bright: 0, contrast: 0, colour: 0, crops: [], bg: { strip: "#FFFCF7", polaroid: "#F7B8D0", vintage: "#FFFCF7", chaos: "#FFE09A", collage: "#B9D8FF", plain: "#FFFCF7" }[mode], paper: { strip: "plain", polaroid: "check", vintage: "plain", chaos: "blobs", collage: "dots", plain: "plain" }[mode], frame: mode === "plain" ? "none" : FRAMES[mode][0][0], layout: mode === "collage" ? LAYOUTS[n]?.[0][0] ?? "scrap" : "", text: "", text2: "", date: mode === "strip" || mode === "polaroid" || mode === "vintage", items: [], seed: 1 });
+export const baseLook = (mode: Mode, n = 1): Look => ({ filter: mode === "vintage" ? "disposable" : "none", bright: 0, contrast: 0, colour: 0, expo: 0, blur: 0, grain: 0, crops: [], bg: { strip: "#FFFCF7", polaroid: "#F7B8D0", vintage: "#FFFCF7", chaos: "#FFE09A", collage: "#B9D8FF", plain: "#FFFCF7" }[mode], paper: { strip: "plain", polaroid: "check", vintage: "plain", chaos: "blobs", collage: "dots", plain: "plain" }[mode], frame: mode === "plain" ? "none" : FRAMES[mode][0][0], layout: mode === "collage" ? LAYOUTS[n]?.[0][0] ?? "scrap" : "", text: "", text2: "", date: mode === "strip" || mode === "polaroid" || mode === "vintage", items: [], seed: 1 });
 const make = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 export function rng(s: number) { return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
 /** One frame, cropped to w by h, with the colour work applied. */
 export function develop(src: HTMLCanvasElement, w: number, h: number, l: Look, i = 0) {
   w = Math.round(w); h = Math.round(h); const f = FILTERS[l.filter] ?? FILTERS.none, q = cropOf(l, i), side = q.t % 2 === 1, sw = side ? src.height : src.width, sh = side ? src.width : src.height, k = Math.max(w / sw, h / sh) * q.z, slackX = (sw * k - w) / 2, slackY = (sh * k - h) / 2;
-  const c = make(w, h), x = c.getContext("2d", { willReadFrequently: true })!; x.translate(w / 2 + q.x * slackX, h / 2 + q.y * slackY); x.rotate((q.t * Math.PI) / 2); x.scale(k, k); x.drawImage(src, -src.width / 2, -src.height / 2); x.setTransform(1, 0, 0, 1, 0, 0);
+  const c = make(w, h), x = c.getContext("2d", { willReadFrequently: true })!; x.translate(w / 2 + q.x * slackX, h / 2 + q.y * slackY); x.rotate((q.t * Math.PI) / 2); x.scale(q.f ? -k : k, k); x.drawImage(src, -src.width / 2, -src.height / 2); x.setTransform(1, 0, 0, 1, 0, 0);
+  if (l.blur) { const d = 1 + l.blur / 9, t = make(w / d, h / d), y = t.getContext("2d")!; y.drawImage(c, 0, 0, t.width, t.height); x.imageSmoothingQuality = "high"; x.drawImage(t, 0, 0, w, h); }
   if (f.lo) { const t = make(w / 3, h / 3); t.getContext("2d")!.drawImage(c, 0, 0, t.width, t.height); x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, w, h); x.imageSmoothingEnabled = true; }
   if (f.glow) { const t = make(w / 14, h / 14); t.getContext("2d")!.drawImage(c, 0, 0, t.width, t.height); x.globalCompositeOperation = "screen"; x.globalAlpha = f.glow; x.drawImage(t, 0, 0, w, h); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; }
-  const plain = l.filter === "none" && !l.bright && !l.contrast && !l.colour; if (plain) return c;
-  const m = f.m ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], im = x.getImageData(0, 0, w, h), d = im.data, ct = (1 + l.contrast / 100) * (f.ct ?? 1), br = l.bright * 1.1, sat = (1 + l.colour / 100) * (f.sat ?? 1), R = rng(7), g = f.grain ?? 0, st = f.steps ?? 0, fd = f.fade ?? 0, up = 1 - fd / 255;
+  const plain = l.filter === "none" && !l.bright && !l.contrast && !l.colour && !l.expo && !l.grain; if (plain) return c;
+  const m = f.m ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], im = x.getImageData(0, 0, w, h), d = im.data, ct = (1 + l.contrast / 100) * (f.ct ?? 1), br = l.bright * 1.1, sat = (1 + l.colour / 100) * (f.sat ?? 1), R = rng(7), g = (f.grain ?? 0) + l.grain * 0.7, ev = 2 ** (l.expo / 40), st = f.steps ?? 0, fd = f.fade ?? 0, up = 1 - fd / 255;
   for (let i = 0; i < d.length; i += 4) {
-    let r = d[i], a = d[i + 1], b = d[i + 2]; if (st) { r = Math.round(r / st) * st; a = Math.round(a / st) * st; b = Math.round(b / st) * st; }
+    let r = d[i] * ev, a = d[i + 1] * ev, b = d[i + 2] * ev; if (st) { r = Math.round(r / st) * st; a = Math.round(a / st) * st; b = Math.round(b / st) * st; }
     let nr = r * m[0] + a * m[1] + b * m[2] + m[3], na = r * m[4] + a * m[5] + b * m[6] + m[7], nb = r * m[8] + a * m[9] + b * m[10] + m[11];
     const y = nr * 0.3 + na * 0.59 + nb * 0.11, n = g ? (R() - 0.5) * g * 2 : 0; nr = y + (nr - y) * sat; na = y + (na - y) * sat; nb = y + (nb - y) * sat;
     d[i] = ((nr - 128) * ct + 128 + br) * up + fd + n; d[i + 1] = ((na - 128) * ct + 128 + br) * up + fd + n; d[i + 2] = ((nb - 128) * ct + 128 + br) * up + fd + n;
@@ -120,7 +124,7 @@ export async function compose(mode: Mode, shots: HTMLCanvasElement[], l: Look): 
     if (l.date) { x.textAlign = "right"; x.font = `44px ${HAND}`; x.lineWidth = 8; x.strokeStyle = "#fff"; x.strokeText(today(), 1050, 60); x.fillStyle = "#302B3D"; x.fillText(today(), 1050, 60); }
   } else if (mode === "collage") {
     const n = shots.length, W = 1200, foot = l.text || l.date ? 120 : 0; c = make(W, W + foot); x = c.getContext("2d")!; paper(x, W, W + foot, l.bg, l.paper, l.seed);
-    const tidy = LAYOUTS[n]?.find((t) => t[0] === l.layout), free = l.layout === "free", pad = tidy ? 44 : 0, cells = free ? [] : tidy ? tidy[2] : SCRAP[Math.min(4, n)], inner = W - pad * 2, gap = tidy ? 12 : 0;
+    const tidy = LAYOUTS[n]?.find((t) => t[0] === l.layout), free = l.layout === "free", pad = tidy ? 44 : 0, cells = free ? [] : tidy ? tidy[2] : SCRAP[Math.min(SET, n)], inner = W - pad * 2, gap = tidy ? 12 : 0;
     cells.forEach((q, i) => { if (!shots[i]) return; const pol = l.frame === "polaroid" || l.layout === "pile", w = q[2] * inner - gap * 2, h = q[3] * inner - gap * 2, cx = pad + (q[0] + q[2] / 2) * inner, cy = pad + (q[1] + q[3] / 2) * inner, e = pol ? 22 : l.frame === "white" ? 14 : 0, chin = pol ? 62 : e, rad = l.frame === "round" ? 40 : 0, iw = w - e * 2, ih = h - e - chin; x.save(); x.translate(cx, cy); x.rotate((q[4] * Math.PI) / 180); if (!tidy || e) { lift(x, true); x.fillStyle = "#FFFEFB"; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, e ? 6 : rad); x.fill(); lift(x, false); } x.beginPath(); x.roundRect(-w / 2 + e, -h / 2 + e, iw, ih, rad); x.clip(); x.drawImage(develop(shots[i], iw, ih, l, i), -w / 2 + e, -h / 2 + e); x.restore(); spot(cx - w / 2 + e, cy - h / 2 + e, iw, ih); });
     if (!areas.length) areas.push({ x: 0.2, y: 0.2, w: 0.6, h: 0.6 }); x.fillStyle = ink(l.bg); x.textAlign = "center"; if (l.text) { fit(x, l.text, 82, HAND, W - 260); x.fillText(l.text, W / 2, W + 66); } if (l.date) { x.font = `700 24px ${BODY}`; x.textAlign = "right"; x.fillText(today(), W - 44, W + 74); }
   } else {
@@ -165,11 +169,30 @@ export async function together(pics: { name: string; img?: HTMLImageElement; tin
 }
 export const toBlob = (c: HTMLCanvasElement, type = "image/png") => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("empty"))), type, 0.9));
 export const small = (c: HTMLCanvasElement | HTMLImageElement, max = 420, q = 0.72) => { const k = Math.min(1, max / Math.max(c.width, c.height)), o = make(c.width * k, c.height * k); o.getContext("2d")!.drawImage(c, 0, 0, o.width, o.height); return o.toDataURL("image/jpeg", q); };
-export function grab(v: HTMLVideoElement) { const c = make(v.videoWidth, v.videoHeight), x = c.getContext("2d")!; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(v, 0, 0); return c; }
+export function grab(v: HTMLVideoElement, back = false) { const c = make(v.videoWidth, v.videoHeight), x = c.getContext("2d")!; if (!back) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0); return c; }
 export async function fromFile(f: Blob) { const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); const k = Math.min(1, 1600 / Math.max(i.width, i.height)), c = make(i.width * k, i.height * k); c.getContext("2d")!.drawImage(i, 0, 0, c.width, c.height); return c; } finally { URL.revokeObjectURL(u); } }
 /** Asks for the camera. Only ever called from a button press. */
-export async function camera() {
+export async function camera(back = false) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser can't use the camera here. Open the site in Chrome or Safari, or upload a picture instead.");
-  try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
+  try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: back ? "environment" : "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
   catch (e: any) { throw new Error(e?.name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's site settings, then try again, or upload a picture." : e?.name === "NotFoundError" ? "No camera found. You can upload a picture instead." : "The camera is busy in another app. Close that app and try again."); }
 }
+
+/** Everyone's faces from one pose, sharing a single frame. */
+export function shared(pics: { img?: HTMLImageElement; tin: string }[]) {
+  const n = pics.length, cols = n <= 1 ? 1 : n <= 2 ? 2 : n === 3 ? 3 : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), c = make(1120, 840), x = c.getContext("2d")!; x.fillStyle = "#FFFCF7"; x.fillRect(0, 0, 1120, 840);
+  pics.forEach((p, i) => { const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols, w = 1120 / inRow, h = 840 / rows, X = (i % cols) * w, Y = row * h, g = n > 1 ? 4 : 0; x.save(); x.beginPath(); x.rect(X + (i % cols ? g : 0), Y + (row ? g : 0), w - (i % cols ? g : 0), h - (row ? g : 0)); x.clip(); x.fillStyle = p.tin; x.fillRect(X, Y, w, h);
+    if (p.img) { const k = Math.max(w / p.img.width, h / p.img.height); x.drawImage(p.img, X + (w - p.img.width * k) / 2, Y + (h - p.img.height * k) / 2, p.img.width * k, p.img.height * k); }
+    else { const u = Math.min(w, h), cx = X + w / 2, cy = Y + h / 2; x.fillStyle = "#302B3D"; for (const d of [-1, 1]) { x.beginPath(); x.arc(cx + d * u * 0.14, cy - u * 0.05, u * 0.045, 0, 7); x.fill(); } x.lineWidth = u * 0.03; x.lineCap = "round"; x.strokeStyle = "#302B3D"; x.beginPath(); x.arc(cx, cy + u * 0.02, u * 0.12, 0.4, 2.74); x.stroke(); } x.restore(); });
+  return c;
+}
+/** Ready-made looks. Picking one keeps your stickers and words. */
+export const PRESETS: Partial<Record<Mode, [string, Partial<Look>][]>> = {
+  strip: [["Classic black and white", { filter: "mono", bg: "#FFFCF7", paper: "plain", frame: "classic" }], ["Pink retro", { filter: "pink", bg: "#F7B8D0", paper: "stripes", frame: "wavy" }], ["Purple arcade", { filter: "digital", bg: "#8173B9", paper: "stars", frame: "round" }], ["Vintage cream", { filter: "vintage", bg: "#FFE09A", paper: "plain", frame: "classic" }], ["Film roll", { filter: "film", frame: "film" }]],
+  polaroid: [["Picnic", { filter: "warm", bg: "#F7B8D0", paper: "check", frame: "#FFFEFB" }], ["Diary", { filter: "faded", bg: "#FFFCF7", paper: "grid", frame: "#FFE09A" }], ["Night in", { filter: "none", bg: "#302B3D", paper: "stars", frame: "#302B3D" }]],
+  vintage: [["Party flash", { filter: "disposable", frame: "camera" }], ["Cool film", { filter: "cool", grain: 22, frame: "negative" }], ["Soft focus", { filter: "dreamy", blur: 9, frame: "slide" }], ["Old album", { filter: "vintage", frame: "slide" }], ["2003 phone", { filter: "digital", frame: "camera" }]],
+  collage: [["Scrapbook", { layout: "scrap", bg: "#C8E8C5", paper: "grid", frame: "white", filter: "none" }], ["Polaroid wall", { layout: "pile", bg: "#D9D1F2", paper: "stripes", frame: "polaroid", filter: "warm" }], ["Magazine", { bg: "#F2608F", paper: "plain", frame: "none", filter: "punch", text: "THE CHAOS ISSUE", date: true }], ["Contact sheet", { bg: "#302B3D", paper: "plain", frame: "none", filter: "mono" }], ["All pink", { bg: "#F7B8D0", paper: "hearts", frame: "round", filter: "pink" }], ["Minimal", { bg: "#FFFCF7", paper: "plain", frame: "none", filter: "none", text: "", date: false }], ["Vintage journal", { layout: "scrap", bg: "#FFE09A", paper: "grid", frame: "white", filter: "vintage", date: true }], ["Digital diary", { bg: "#B9D8FF", paper: "check", frame: "round", filter: "digital", date: true }]],
+};
+export type Template = { id: string; name: string; mode: Mode; look: Partial<Look> };
+export const templates = (): Template[] => { try { return JSON.parse(localStorage.getItem("tt:looks") || "[]"); } catch { return []; } };
+export const setTemplates = (l: Template[]) => localStorage.setItem("tt:looks", JSON.stringify(l.slice(0, 20)));

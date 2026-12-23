@@ -12,6 +12,7 @@ import { useRoom, type Profile, type Room } from "@/lib/useRoom";
 import { download, savePhoto, track } from "@/lib/store";
 import { fromFile, small } from "@/lib/booth";
 import { petNow } from "@/lib/engine";
+import { setVolume, volume } from "@/lib/juke";
 import { PetArt, PetBox } from "./Pet";
 import { NightEnd, NightSetup } from "./Night";
 import { OwnQuestions } from "./MoreGames";
@@ -21,6 +22,7 @@ import { GroupPhoto } from "./GroupPhoto";
 import { GameArt } from "./GameArt";
 import { Studio } from "./Studio";
 import { ToAlbum } from "./ToAlbum";
+import { Board, Jukebox, Speaker, scribble, type Ink } from "./RoomThings";
 import { friends, sb, useMe, type Friend } from "@/lib/sb";
 
 const POPS = ["❤️", "😂", "😮", "👏", "😴"];
@@ -29,18 +31,23 @@ const skyOf = (tz: number, t: number) => { const h = new Date(t + tz * 60000).ge
 type Pop = { k: number; f: string; e: string }; type Pic = { k: number; f: string; d: string; c: string };
 
 export function RoomView({ code, me, leave }: { code: string; me: Profile; leave: () => void }) {
-  const [pops, setPops] = useState<Pop[]>([]), [pics, setPics] = useState<Pic[]>([]), [now, setNow] = useState(Date.now()), [panel, setPanel] = useState<"" | "chat" | "room" | "invite">(""), [mute, setMute] = useState(false), [read, setRead] = useState(0), [snap, setSnap] = useState<{ blob: Blob; url: string } | null>(null), [call, setCall] = useState<Call | null>(null), [ring, setRing] = useState(""), callR = useRef<Call | null>(null); callR.current = call;
+  const [pops, setPops] = useState<Pop[]>([]), [pics, setPics] = useState<Pic[]>([]), [now, setNow] = useState(Date.now()), [panel, setPanel] = useState<"" | "chat" | "room" | "invite" | "music" | "wall">(""), [board, setBoard] = useState(false), ink = useRef<Ink>({ s: [], gone: new Set() }), [, redraw] = useState(0), [mute, setMute] = useState(false), [read, setRead] = useState(0), [snap, setSnap] = useState<{ blob: Blob; url: string } | null>(null), [call, setCall] = useState<Call | null>(null), [ring, setRing] = useState(""), callR = useRef<Call | null>(null); callR.current = call;
   const pop = useCallback((f: string, e: string) => { const k = Math.random(); setPops((l) => [...l.slice(-14), { k, f, e }]); setTimeout(() => setPops((l) => l.filter((x) => x.k !== k)), 1900); twang(196 + Math.random() * 120); }, []);
   const roomR = useRef<Room | null>(null), room = useRoom(code, me, useCallback((m) => { if (m.t === "pop" && POPS.includes(m.e)) pop(m.f, m.e); const c = callR.current;
-    if (m.t === "gcall" && !c) setRing(m.f); if (m.t === "gjoin" && c?.cam[roomR.current!.id]) roomR.current!.send({ t: "gcam", v: c.cam[roomR.current!.id] }); if (m.t === "gcam" && ["on", "tin"].includes(m.v)) setCall((q) => q && { ...q, cam: { ...q.cam, [m.f]: m.v } }); if (m.t === "gshoot") setCall((q) => q && { ...q, shot: +m.n, at: +m.at });
+    if (m.t === "gcall" && !c) setRing(m.f); if (m.t === "gjoin" && c?.cam[roomR.current!.id]) roomR.current!.send({ t: "gcam", v: c.cam[roomR.current!.id] }); if (m.t === "gcam" && ["on", "tin"].includes(m.v)) setCall((q) => q && { ...q, cam: { ...q.cam, [m.f]: m.v } }); if (m.t === "gshoot") setCall((q) => q && { ...q, shot: +m.n, at: +m.at, n: [3, 4].includes(m.p) ? m.p : 1 }); if (m.t === "gcam" && m.p) setCall((q) => q && { ...q, n: m.p });
+    if (m.t === "wb") { if (m.o === "ask") { if (ink.current.s.length > (m.n ?? 0)) roomR.current!.send({ t: "wb", o: "all", s: ink.current.s }); } else { scribble(ink.current, m); redraw((x) => x + 1); } }
     if (m.t === "peek") dispatchEvent(new CustomEvent("tt:peek", { detail: m })); if (m.t === "pic") dispatchEvent(new CustomEvent("tt:pic", { detail: m })); if (m.t === "img" && /^data:image\/jpeg;base64,/.test(m.d)) setPics((l) => [...l.slice(-19), { k: Date.now() + Math.random(), f: m.f, d: m.d, c: String(m.c ?? "").slice(0, 140) }]); }, [pop]));
   roomR.current = room; const s = room.state, shot = useRef<HTMLDivElement>(null), wasUp = useRef(false); if (room.up) wasUp.current = true;
-  useEffect(() => { document.body.dataset.room = "1"; track("room"); setMute(!!localStorage.getItem("tt:mute")); const t = setInterval(() => setNow(Date.now()), 10000); return () => { delete document.body.dataset.room; clearInterval(t); }; }, []);
+  useEffect(() => { document.body.dataset.room = "1"; track("room"); setMute(!!localStorage.getItem("tt:mute")); const t = setInterval(() => setNow(Date.now()), 10000); return () => { delete document.body.dataset.room; delete document.body.dataset.game; clearInterval(t); }; }, []);
   useEffect(() => { if (!s) return; try { const l = JSON.parse(localStorage.getItem("tt:rooms") || "[]").filter((r: any) => r.code !== code); localStorage.setItem("tt:rooms", JSON.stringify([{ code, name: s.name, at: Date.now() }, ...l].slice(0, 6))); } catch {} }, [code, s?.name]); // eslint-disable-line
   const talk = (s?.chat.length ? s.chat.at(-1)!.id : "") + pics.length, total = (s?.chat.length ?? 0) + pics.length;
   useEffect(() => { if (panel === "chat") setRead(total); }, [panel, talk]); // eslint-disable-line
+  useEffect(() => { document.body.dataset.game = s?.game && s.game !== "photo" ? s.game : ""; dispatchEvent(new Event("tt:beat")); }, [s?.game]);
+  const wb = (m: any) => { scribble(ink.current, m); redraw((x) => x + 1); room.send({ t: "wb", ...m }); };
+  // Arrived from the Together Booth button: go straight there.
+  useEffect(() => { if (s && !s.game && sessionStorage.getItem("tt:want") === "photo") { sessionStorage.removeItem("tt:want"); room.act({ k: "game", g: "photo" }); } }, [!!s]); // eslint-disable-line
   const openCall = (mine: boolean) => { setRing(""); setCall({ cam: {}, shot: 0, at: 0 }); room.send({ t: mine ? "gcall" : "gjoin" }); };
-  const callAct = (a: { k: string; v?: string }) => { const c = callR.current; if (!c) return; if (a.k === "cam") { setCall({ ...c, cam: { ...c.cam, [room.id]: a.v! } }); room.send({ t: "gcam", v: a.v }); } if (a.k === "shoot") { const n = c.shot + 1, at = room.now() + 4000; setCall({ ...c, shot: n, at }); room.send({ t: "gshoot", n, at }); } };
+  const callAct = (a: { k: string; v?: string }) => { const c = callR.current; if (!c) return; if (a.k === "cam") { setCall({ ...c, cam: { ...c.cam, [room.id]: a.v! } }); room.send({ t: "gcam", v: a.v }); } if (a.k === "shoot") { const n = c.shot + 1, at = room.now() + 4000; setCall({ ...c, shot: n, at }); room.send({ t: "gshoot", n, at, p: c.n ?? 1 }); } if (a.k === "poses") { setCall({ ...c, n: (a as any).n }); room.send({ t: "gcam", v: "", p: (a as any).n }); } };
   const share = async (b: Blob, c: string) => { const d = small(await fromFile(b), 900, 0.6); room.send({ t: "img", d, c }); setPics((l) => [...l, { k: Date.now(), f: room.id, d, c }]); };
 
   if (room.full) return <Shell leave={leave}><section className="panel"><h2>This room is full.</h2><p>Rooms hold ten people. Someone has to leave first, or you can make another.</p><a className="btn" href="/play">Go to Hangout</a></section></Shell>;
@@ -50,8 +57,8 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
     <div className={"room" + (s.game ? " playing" : "")}>
       <div ref={shot} className="cap">
         <header className={"scene t-" + s.theme} style={{ "--wall": THEMES[s.theme]?.wall, "--floor": THEMES[s.theme]?.floor } as React.CSSProperties}>
-          <Den theme={s.theme} decor={s.decor} sky={skyOf(-new Date().getTimezoneOffset(), now)} pics={pics.slice(-4).reverse().map((p) => p.d)} />
-          <div className="bar"><button data-skip onClick={leave}>Leave</button><b>{s.name}</b><button data-skip aria-pressed={!mute} onClick={() => { const m = !mute; setMute(m); if (m) localStorage.setItem("tt:mute", "1"); else { localStorage.removeItem("tt:mute"); twang(330); } }}>Sound {mute ? "off" : "on"}</button></div>
+          <Den theme={s.theme} decor={s.decor} sky={skyOf(-new Date().getTimezoneOffset(), now)} pics={pics.slice(-4).reverse().map((p) => p.d)} playing={!!s.tune} open={(w) => { if (w === "board") setBoard(true); else if (w === "games") document.querySelector(".lobby .cats, .stage")?.scrollIntoView({ behavior: "smooth" }); else setPanel(w); }} /><Speaker room={room} />
+          <div className="bar"><button data-skip onClick={leave}>Leave</button><b>{s.name}</b><button data-skip aria-pressed={!mute} onClick={() => { const m = !mute; setMute(m); if (m) localStorage.setItem("tt:mute", "1"); else { localStorage.removeItem("tt:mute"); twang(330); } setVolume(volume()); }}>Sound {mute ? "off" : "on"}</button></div>
           <ul className="shelf">{s.p.map((p, i) => { const here = room.on.includes(p.id); return <motion.li layout key={p.id} className={here ? "" : "gone"}><div><Tin tin={p.tin} wear={typeof p.wear === "string" ? p.wear.slice(0, 40) : ""} mood={here ? moodOf(s, p.id) : "sleep"} knot={i === 0 && s.p.length > 1 ? "r" : i > 0 && i === s.p.length - 1 ? "l" : undefined} /><AnimatePresence>{pops.filter((x) => x.f === p.id).map((x) => <motion.span key={x.k} className="pop" initial={{ y: 0, scale: 0.4, opacity: 1 }} animate={{ y: -80, scale: 1.2, x: ((x.k * 60) % 60) - 30 }} exit={{ opacity: 0 }} transition={{ duration: 1.4, ease: "easeOut" }}>{x.e}</motion.span>)}</AnimatePresence></div><p><b>{p.name}</b><small>{localTime(p.tz, now)}</small></p></motion.li>; })}</ul>
           {s.pet && <button className="petspot" data-pet aria-label={`Look after ${s.pet.name}`} onClick={() => setPanel("room")}><PetArt kind={s.pet.kind} hat={s.pet.hat} sad={petNow(s.pet, now).food < 25} hop={s.pet.xp} /></button>}
           {s.p.length > 1 && <Thread sag={1.06} drop={34} slack={alone} />}
@@ -59,14 +66,15 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
         <main className="stage">
           {!room.up && <p className="note" role="status">{wasUp.current ? "Lost the connection. Trying again." : "Connecting."}</p>}
           {room.up && away && <p className="note" role="status">{room.nameOf(s.host)} has stepped out. Hold on, someone else is taking over.</p>}
-          {s.game ? <GameView key={s.game + (s.g.over ? "x" : "")} room={room} /> : s.night?.done ? <NightEnd room={room} /> : alone && s.p.length < 2 ? <Invite link={link} code={code} name={me.name} room={s.name} /> : <Lobby room={room} link={link} />}
+          {s.game ? <GameView key={s.game + (s.g.over ? "x" : "")} room={room} share={share} invite={<div className="callin"><h3>Get them in the booth</h3><Share link={link} name={me.name} /></div>} /> : s.night?.done ? <NightEnd room={room} /> : alone && s.p.length < 2 ? <Invite link={link} code={code} name={me.name} room={s.name} /> : <Lobby room={room} link={link} />}
         </main>
       </div>
       <div className="dock" role="toolbar" aria-label="Room">{POPS.map((e) => <motion.button key={e} whileTap={{ scale: 1.5, y: -8 }} aria-label={`Send ${e}`} onClick={() => { pop(room.id, e); room.send({ t: "pop", e }); }}>{e}</motion.button>)}<i /><button className="d" aria-expanded={panel === "chat"} onClick={() => setPanel(panel === "chat" ? "" : "chat")}>Chat{unread > 0 && panel !== "chat" && <b className="badge">{unread}</b>}</button><button className="d" aria-expanded={panel === "room"} onClick={() => setPanel(panel === "room" ? "" : "room")}>Room</button></div>
       <CaptureMenu room={room} shot={shot} done={(b) => setSnap({ blob: b, url: URL.createObjectURL(b) })} group={() => openCall(true)} busy={!!call || s.game === "photo"} />
       {ring && !call && s.game !== "photo" && <motion.div className="ring" role="alert" initial={{ y: -80 }} animate={{ y: 0 }}><p><b>{room.nameOf(ring)}</b> wants a group photo. Your camera stays off unless you turn it on.</p><button className="btn small" onClick={() => openCall(false)}>Join in</button><button className="link" onClick={() => setRing("")}>Not now</button></motion.div>}
+      {board && <div className="over-sheet" role="dialog" aria-label="Whiteboard"><div><button className="x" aria-label="Close the whiteboard" onClick={() => setBoard(false)}>×</button><h2>Whiteboard</h2><Board room={room} ink={ink.current} draw={wb} /></div></div>}
       {call && <div className="over-sheet" role="dialog" aria-label="Group photo"><div><button className="x" aria-label="Back to the game" onClick={() => setCall(null)}>×</button><h2>Group photo</h2><GroupPhoto room={room} g={call} act={callAct} share={share} /></div></div>}
-      <AnimatePresence>{panel && <motion.aside className="side" key={panel} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}><button className="x" aria-label="Close" onClick={() => setPanel("")}>×</button>{panel === "chat" ? <ChatBox room={room} pics={pics} /> : <Settings room={room} link={link} code={code} me={me.name} />}</motion.aside>}</AnimatePresence>
+      <AnimatePresence>{panel && <motion.aside className="side" key={panel} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}><button className="x" aria-label="Close" onClick={() => setPanel("")}>×</button>{panel === "chat" ? <ChatBox room={room} pics={pics} /> : panel === "music" ? <Jukebox room={room} /> : panel === "wall" ? <><h2>Photo wall</h2>{pics.length ? <ul className="wallpics">{pics.slice().reverse().map((p) => <li key={p.k}><img src={p.d} alt={p.c || "Shared picture"} /><small>{p.c || `From ${p.f === room.id ? "you" : room.nameOf(p.f)}`}</small></li>)}</ul> : <p>Bare walls. Take something with the yellow camera button and choose Share with the room, and it hangs here.</p>}</> : <Settings room={room} link={link} code={code} me={me.name} />}</motion.aside>}</AnimatePresence>
       {snap && <Snap snap={snap} close={() => { URL.revokeObjectURL(snap.url); setSnap(null); }} share={share} />}
     </div>
   );
@@ -105,13 +113,13 @@ function Lobby({ room, link }: { room: Room; link: string }) {
 }
 function ChatBox({ room, pics }: { room: Room; pics: Pic[] }) {
   const s = room.state!, [t, setT] = useState(""), end = useRef<HTMLLIElement>(null); useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [s.chat.length, pics.length]);
-  return <><h2>Chat</h2><ul className="chat" aria-live="polite">{!s.chat.length && !pics.length && <li className="empty">Nobody's said anything. Be the brave one.</li>}{s.chat.map((c) => <li key={c.id} className={c.f === room.id ? "mine" : ""}><small>{c.f === room.id ? "You" : room.nameOf(c.f)}</small>{c.t}</li>)}{pics.map((p) => <li key={p.k} className={p.f === room.id ? "mine" : ""}><small>{p.f === room.id ? "You" : room.nameOf(p.f)}</small><img src={p.d} alt={p.c || "Shared picture"} />{p.c}<button className="link" onClick={async (e) => { const b = e.currentTarget; await savePhoto(await (await fetch(p.d)).blob(), "Game nights", p.c); b.textContent = "Saved"; }}>Save</button></li>)}<li ref={end} /></ul>
+  return <><h2>Chat</h2><ul className="chat" aria-live="polite">{!s.chat.length && !pics.length && <li className="empty">Nobody's said anything. Be the brave one.</li>}{s.chat.map((c) => <li key={c.id} className={c.f === room.id ? "mine" : ""}><small>{c.f === room.id ? "You" : room.nameOf(c.f)}</small>{c.t}{c.at && <time>{new Date(c.at).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" }).toLowerCase()}</time>}</li>)}{pics.map((p) => <li key={p.k} className={p.f === room.id ? "mine" : ""}><small>{p.f === room.id ? "You" : room.nameOf(p.f)}</small><img src={p.d} alt={p.c || "Shared picture"} />{p.c}<button className="link" onClick={async (e) => { const b = e.currentTarget; await savePhoto(await (await fetch(p.d)).blob(), "Game nights", p.c); b.textContent = "Saved"; }}>Save</button></li>)}<li ref={end} /></ul>
     <form className="say" onSubmit={(e) => { e.preventDefault(); if (!t.trim()) return; room.act({ k: "chat", t: t.trim() }); track("chat"); setT(""); }}><input value={t} maxLength={300} onChange={(e) => setT(e.target.value)} placeholder="Say something" aria-label="Message" autoComplete="off" enterKeyHint="send" /><button className="btn">Send</button></form></>;
 }
 function Settings({ room, link, code, me }: { room: Room; link: string; code: string; me: string }) {
   const s = room.state!, [name, setName] = useState(s.name), tog = (d: string) => room.act({ k: "room", decor: s.decor.includes(d) ? s.decor.filter((x) => x !== d) : [...s.decor, d] });
   return <><h2>Your room</h2><form className="say" onSubmit={(e) => { e.preventDefault(); if (name.trim()) room.act({ k: "room", name: name.trim() }); }}><input value={name} maxLength={28} onChange={(e) => setName(e.target.value)} aria-label="Room name" /><button className="btn">Rename</button></form>
-    <PetBox room={room} /><OwnQuestions room={room} />
+    <PetBox room={room} /><details><summary>Jukebox</summary><Jukebox room={room} /></details><OwnQuestions room={room} />
     <h3>Walls</h3><div className="swatches">{Object.entries(THEMES).map(([k, t]) => <button key={k} aria-pressed={s.theme === k} style={{ background: `linear-gradient(${t.wall} 65%, ${t.floor} 65%)` }} onClick={() => room.act({ k: "room", theme: k })}><span>{t.name}</span></button>)}</div>
     <h3>Things in it</h3><div className="chips">{Object.entries(DECOR).map(([k, t]) => <button key={k} aria-pressed={s.decor.includes(k)} onClick={() => tog(k)}>{t}</button>)}</div>
     <h3>Invite</h3><Share link={link} name={me} /><p className="code">Room code <b>{code}</b></p><FriendInvites code={code} room={s.name} />

@@ -12,7 +12,7 @@ import { PropArt } from "./Prop";
 import { Tin } from "./Tin";
 import { twang } from "./Thread";
 
-export type Call = { cam: Record<string, string>; shot: number; at: number };
+export type Call = { cam: Record<string, string>; shot: number; at: number; n?: number };
 type Kind = "score" | "result";
 /** The little camera in the corner. Taking a picture never moves you out of the game. */
 export function CaptureMenu({ room, shot, done, group, busy }: { room: Room; shot: RefObject<HTMLDivElement | null>; done: (b: Blob) => void; group: () => void; busy: boolean }) {
