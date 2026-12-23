@@ -1,0 +1,5 @@
+import ot from 'opentype.js'; import fs from 'fs';
+const b=fs.readFileSync(import.meta.dirname+'/../node_modules/@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff'); const f=ot.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));
+const W={huh:'huh?',ohno:'OH NO',pow:'POW!',sendhelp:'SEND HELP',worst:'WORST',photo:'PHOTO',best:'BEST',face:'FACE',sayless:'say less',no:'NO',wow:'wow',bday:'HBD!',real:'100% REAL',ily:'ily',chaos:'CHAOS',one:"#1",extra:"EXTRA!",daily:"THE DAILY TIN"};
+const o={}; for(const [k,t] of Object.entries(W)){const p=f.getPath(t,0,0,20),bb=p.getBoundingBox();o[k]=[p.toPathData(1),+((bb.x1+bb.x2)/2).toFixed(1),+((bb.y1+bb.y2)/2).toFixed(1),+(bb.x2-bb.x1).toFixed(1)];}
+fs.writeFileSync(import.meta.dirname+'/../lib/lettering.ts','// Words from Bagel Fat One as outlines, so they survive inside exported pictures. [path, centre x, centre y, width] at 20px.\nexport const LETTERS: Record<string, [string, number, number, number]> = '+JSON.stringify(o)+';\n'); console.log(Object.entries(o).map(([k,v])=>k+':'+v[3]).join(' '), fs.statSync('../lib/lettering.ts').size);
