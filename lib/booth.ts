@@ -171,9 +171,15 @@ export const toBlob = (c: HTMLCanvasElement, type = "image/png") => new Promise<
 export const small = (c: HTMLCanvasElement | HTMLImageElement, max = 420, q = 0.72) => { const k = Math.min(1, max / Math.max(c.width, c.height)), o = make(c.width * k, c.height * k); o.getContext("2d")!.drawImage(c, 0, 0, o.width, o.height); return o.toDataURL("image/jpeg", q); };
 export function grab(v: HTMLVideoElement, back = false) { const c = make(v.videoWidth, v.videoHeight), x = c.getContext("2d")!; if (!back) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0); return c; }
 export async function fromFile(f: Blob) { const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); const k = Math.min(1, 1600 / Math.max(i.width, i.height)), c = make(i.width * k, i.height * k); c.getContext("2d")!.drawImage(i, 0, 0, c.width, c.height); return c; } finally { URL.revokeObjectURL(u); } }
+/** While a call has the camera on, the photobooth takes a copy of the same picture. Phones can't open one camera twice. */
+let lent: MediaStreamTrack | null = null;
+export const lendCamera = (t: MediaStreamTrack | null) => { lent = t; };
+export const cameraLent = () => lent?.readyState === "live";
+export const borrowCamera = () => (lent?.readyState === "live" ? lent.clone() : null);
 /** Asks for the camera. Only ever called from a button press. */
 export async function camera(back = false) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser can't use the camera here. Open the site in Chrome or Safari, or upload a picture instead.");
+  const same = back ? null : borrowCamera(); if (same) return new MediaStream([same]);
   try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: back ? "environment" : "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
   catch (e: any) { throw new Error(e?.name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's site settings, then try again, or upload a picture." : e?.name === "NotFoundError" ? "No camera found. You can upload a picture instead." : "The camera is busy in another app. Close that app and try again."); }
 }

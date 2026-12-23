@@ -8,7 +8,11 @@ export const TUNES: Record<string, Tune> = {
 };
 let ac: AudioContext | null = null, out: GainNode | null = null;
 export const volume = () => { const v = Number(localStorage.getItem("tt:vol") ?? 0.5); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5; };
-export const setVolume = (v: number) => { localStorage.setItem("tt:vol", String(v)); if (out && ac) out.gain.setTargetAtTime(localStorage.getItem("tt:mute") ? 0 : v * 0.5, ac.currentTime, 0.05); };
+let low = false;
+const level = (v: number, ease = 0.05) => { if (out && ac) out.gain.setTargetAtTime(localStorage.getItem("tt:mute") ? 0 : v * (low ? 0.16 : 0.5), ac.currentTime, ease); };
+export const setVolume = (v: number) => { localStorage.setItem("tt:vol", String(v)); level(v); };
+/** Turns the music down while someone is talking. */
+export const duck = (on: boolean) => { if (low === on) return; low = on; level(volume(), 0.18); };
 const hz = (n: number) => 220 * 2 ** ((n + 3) / 12), pick = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Starts a tune in step with everyone else. `now` is the room's shared clock. */
 export function playTune(k: string, at: number, now: () => number) {

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { baseLook, camera, finish, grab, shared, small, toBlob, together, type Mode } from "@/lib/booth";
+import { baseLook, camera, cameraLent, lendCamera, finish, grab, shared, small, toBlob, together, type Mode } from "@/lib/booth";
 import { download, savePhoto, track } from "@/lib/store";
 import type { Room } from "@/lib/useRoom";
 import { Tin, TINS } from "./Tin";
@@ -16,7 +16,7 @@ export function GroupPhoto({ room, g, act, share, invite }: { room: Room; g: G; 
   const [peeks, setPeeks] = useState<Record<string, string>>({}), [art, setArt] = useState(false), [cam, setCam] = useState(false), [err, setErr] = useState(""), [left, setLeft] = useState(0), [pose, setPose] = useState(-1), [flash, setFlash] = useState(0), [out, setOut] = useState<{ url: string; blob: Blob; mode: Mode; shots: HTMLCanvasElement[] } | null>(null), [saved, setSaved] = useState(false), [busy, setBusy] = useState(false);
   const off = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCam(false); };
   useEffect(() => off, []);
-  const turnOn = async () => { setErr(""); try { stream.current = await camera(); setCam(true); act({ k: "cam", v: "on" }); } catch (e: any) { setErr(e.message); } };
+  const turnOn = async () => { setErr(""); try { stream.current = await camera(); if (!cameraLent()) lendCamera(stream.current.getVideoTracks()[0]); setCam(true); act({ k: "cam", v: "on" }); } catch (e: any) { setErr(e.message); } };
   // The video box disappears while a result is showing, so the picture is plugged back in whenever it returns.
   useEffect(() => { if (cam && !out && vid.current && stream.current) { vid.current.srcObject = stream.current; void vid.current.play().catch(() => {}); } }, [cam, out, art]);
   useEffect(() => { const f = (e: Event) => { const m = (e as CustomEvent).detail; if (m.n === shotR.current && /^data:image\/jpeg;base64,/.test(m.d)) pics.current[`${m.i2 ?? 0}:${m.f}`] = m.d; }; addEventListener("tt:pic", f); return () => removeEventListener("tt:pic", f); }, []);

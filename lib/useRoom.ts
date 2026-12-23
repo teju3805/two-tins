@@ -110,7 +110,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
         if (!s) return;
       }
       if (m.t === "ink" && !isArtist()) applyInk(m);
-      if (["pop", "pic", "img", "peek", "gcall", "gjoin", "gcam", "gshoot", "wb", "knock"].includes(m.t)) extra.current(m);
+      if (["pop", "pic", "img", "peek", "gcall", "gjoin", "gcam", "gshoot", "wb", "knock", "vc", "vs"].includes(m.t)) extra.current(m);
       if (m.t === "hi" && isArtist() && ink.current.key === st.current!.g.key && ink.current.s.length && (m.ik !== ink.current.key || m.ic !== ink.current.s.length)) net.current?.send({ t: "ink", o: "all", key: ink.current.key, s: ink.current.s });
     };
     (async () => {

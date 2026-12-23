@@ -11,6 +11,6 @@ node multi2.mjs        # four players
 npx tsx --tsconfig ../tsconfig.json sim.ts   # game rules, no browser needed
 ```
 
-`two` is a three-player Game Night, `leave` is the owner leaving, `lock` is locked doors, twists and rewards, `duo` is the Together Booth, and `acct` is the signed-in screens with a pretend account. `home`, `pages` and `p2` check the other pages. Screenshots go in `s/`, which git ignores.
+`two` is a three-player Game Night, `leave` is the owner leaving, `lock` is locked doors, twists and rewards, `duo` is the Together Booth, `call` is voice and video, and `acct` is the signed-in screens with a pretend account. `home`, `pages` and `p2` check the other pages. Screenshots go in `s/`, which git ignores.
 
 `../tools/lettering.mjs` regenerates `lib/lettering.ts`. Run `npm install` in `tools` first.
