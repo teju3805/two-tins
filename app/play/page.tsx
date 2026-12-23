@@ -18,7 +18,7 @@ function Can({ tin }: { tin: string }) {
     return () => { dead = true; can.current?.stop(); can.current = null; };
   }, []);
   useEffect(() => { if (shown.current !== tin) { shown.current = tin; can.current?.paint(TINS[tin].hex); } }, [tin]);
-  return flat ? <div className="who"><Tin tin={tin} /></div> : <canvas ref={cv} className="can3d" aria-hidden="true" />;
+  return flat ? <div className="flatcan"><Tin tin={tin} /></div> : <canvas ref={cv} className="can3d" aria-hidden="true" />;
 }
 
 const ROOMS = ["The Usual Idiots", "Couples Corner", "Chaos Headquarters", "The Midnight Club", "Besties HQ"];
