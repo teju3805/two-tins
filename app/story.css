@@ -1,0 +1,21 @@
+.story { position: relative; }
+.story > canvas { position: fixed; inset: 0; width: 100%; height: 100lvh; z-index: 2; pointer-events: none; }
+.story section { position: relative; height: 170svh; }
+.story section:last-child { height: 100svh; }
+.edge { position: absolute; bottom: calc(100% - 1px); left: 0; width: 100%; height: clamp(40px, 7vw, 90px); display: block; }
+.pin { position: sticky; top: 0; height: 100svh; display: flex; align-items: center; padding: 0 clamp(20px, 6vw, 90px); }
+.say-it { position: relative; z-index: 3; width: min(44vw, 640px); }
+.story h1, .story h2 { font-size: clamp(3.2rem, 7vw, 7.2rem); line-height: .9; margin-bottom: 24px; }
+.story h1 span, .story h2 span { display: block; overflow: clip; overflow-clip-margin: .12em; padding-bottom: .06em; white-space: nowrap; }
+.story h1 { font-size: clamp(2.9rem, 5.6vw, 5.8rem); }
+.story h1 i, .story h2 i { display: inline-block; font-style: normal; transform-origin: 0 100%; }
+.story p { font-size: clamp(1.1rem, 1.5vw, 1.4rem); max-width: 34ch; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.holding, .holding * { cursor: grabbing !important; user-select: none; }
+@media (max-aspect-ratio: 95/100) {
+  .pin { align-items: flex-start; padding-top: clamp(80px, 11svh, 110px); }
+  .say-it { width: 100%; }
+  .story h1, .story h2 { font-size: clamp(2.6rem, 12.5vw, 5rem); margin-bottom: 14px; }
+  .story h1 span, .story h2 span { display: inline-block; margin-right: .22em; }
+  .acts { margin-top: 18px; } .acts .btn { padding-inline: 22px; }
+}

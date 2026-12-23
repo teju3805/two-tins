@@ -1,0 +1,26 @@
+"use client";
+/* Pictures and progress kept in this browser. */
+export type Album = "Photobooth" | "Game nights" | "Uploads";
+export type Photo = { id: string; at: number; album: Album; caption: string; blob: Blob; fav?: boolean };
+const open = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open("two-tins", 1); r.onupgradeneeded = () => r.result.createObjectStore("photos", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const run = async <T,>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const db = await open(); return new Promise<T>((ok, no) => { const t = db.transaction("photos", mode), r = f(t.objectStore("photos")); t.oncomplete = () => { db.close(); ok(r.result); }; t.onerror = () => no(t.error); }); };
+export const allPhotos = async () => (await run<Photo[]>("readonly", (s) => s.getAll())).sort((a, b) => b.at - a.at);
+export const putPhoto = (p: Photo) => run("readwrite", (s) => s.put(p));
+export const delPhoto = (id: string) => run("readwrite", (s) => s.delete(id));
+export async function savePhoto(blob: Blob, album: Album, caption = "") { await putPhoto({ id: crypto.randomUUID(), at: Date.now(), album, caption, blob }); track("photo"); }
+export function download(blob: Blob, name = "two-tins") { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = `${name}-${new Date().toISOString().slice(0, 10)}.${blob.type === "image/jpeg" ? "jpg" : "png"}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
+
+export type Ev = "played" | "won" | "photo" | "answered" | "dare" | "chat" | "room" | "trivia" | "night" | "duo" | "group";
+type Stats = { all: Partial<Record<Ev, number>>; day: string; today: Partial<Record<Ev, number>>; streak: number; last: string };
+const dayOf = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const blank = (): Stats => ({ all: {}, day: dayOf(), today: {}, streak: 0, last: "" });
+export function stats(): Stats { try { const s = JSON.parse(localStorage.getItem("tt:stats") || "null") as Stats; if (!s) return blank(); if (s.day !== dayOf()) { s.day = dayOf(); s.today = {}; } const y = new Date(); y.setDate(y.getDate() - 1); if (s.last !== dayOf() && s.last !== dayOf(y)) s.streak = 0; return s; } catch { return blank(); } }
+export function track(e: Ev, n = 1) {
+  const s = stats(), before = daily().filter((c) => (s.today[c.e] ?? 0) >= c.n).length; s.all[e] = (s.all[e] ?? 0) + n; s.today[e] = (s.today[e] ?? 0) + n;
+  const after = daily().filter((c) => (s.today[c.e] ?? 0) >= c.n).length; if (after > before && s.last !== dayOf()) { s.streak++; s.last = dayOf(); }
+  localStorage.setItem("tt:stats", JSON.stringify(s)); dispatchEvent(new Event("tt:stats"));
+}
+const POOL: { t: string; e: Ev; n: number }[] = [{ t: "Finish two games", e: "played", n: 2 }, { t: "Win a game", e: "won", n: 1 }, { t: "Take a picture worth keeping", e: "photo", n: 1 }, { t: "Answer ten questions", e: "answered", n: 10 }, { t: "Do a truth or a dare", e: "dare", n: 1 }, { t: "Send ten messages in a room", e: "chat", n: 10 }, { t: "Finish four games", e: "played", n: 4 }, { t: "Save three pictures", e: "photo", n: 3 }, { t: "Hang out in a room", e: "room", n: 1 }];
+/** Three challenges a day, the same ones for everybody. */
+export function daily() { const d = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5), out: typeof POOL = []; for (let i = 0; out.length < 3; i++) { const c = POOL[(d * 7 + i * 4 + (i >> 2)) % POOL.length]; if (!out.some((x) => x.e === c.e)) out.push(c); } return out; }
+export const BADGES: { t: string; d: string; e: Ev; n: number }[] = [{ t: "First game together", d: "Finish a game", e: "played", n: 1 }, { t: "Chaos champion", d: "Win 10 games", e: "won", n: 10 }, { t: "Trivia master", d: "Win 3 trivia battles", e: "trivia", n: 3 }, { t: "Photo addict", d: "Save 25 pictures", e: "photo", n: 25 }, { t: "Night owl", d: "Finish a game after midnight", e: "night", n: 1 }, { t: "Unbeatable duo", d: "Match in Same Brain 5 times", e: "duo", n: 5 }, { t: "Say cheese", d: "Take a group photo", e: "group", n: 1 }, { t: "100 games played", d: "Finish 100 games", e: "played", n: 100 }];
