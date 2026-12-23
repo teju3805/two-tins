@@ -4,7 +4,7 @@ import { Net, type Msg } from "./net";
 import { newState, reduce, type Action, type Player, type State } from "./engine";
 
 export type Stroke = { id: string; c: string; w: number; p: number[] };
-export type Profile = { name: string; tin: string };
+export type Profile = { name: string; tin: string; wear?: string };
 export type Role = "host" | "guest";
 export const newId = () => Math.random().toString(36).slice(2, 10);
 const AWAY = 9500, FORGET = 60000, MAX = 10;
@@ -62,7 +62,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
           if (!seat && s.p.length >= MAX) { net.current?.send({ t: "no", to: m.f }); return; }
           seen[m.f] = Date.now();
           if (!seat) { st.current = { ...s, p: [...s.p, p] }; count(); commit(st.current); }
-          else if (seat.name !== p.name || seat.tin !== p.tin || seat.tz !== p.tz) commit({ ...s, p: s.p.map((x) => (x.id === p.id ? p : x)) });
+          else if (seat.name !== p.name || seat.tin !== p.tin || seat.wear !== p.wear || seat.tz !== p.tz) commit({ ...s, p: s.p.map((x) => (x.id === p.id ? p : x)) });
           else { count(); if (m.v !== s.v) net.current?.send({ t: "st", s, on: onR.current, now: Date.now() }); }
           if (fresh) hi(); seat = p;
         }
@@ -86,7 +86,7 @@ export function useRoom(code: string, me: Profile, onExtra: (m: Msg) => void) {
         if (!s) return;
       }
       if (m.t === "ink" && !isArtist()) applyInk(m);
-      if (["pop", "pic", "img"].includes(m.t)) extra.current(m);
+      if (["pop", "pic", "img", "peek", "gcall", "gjoin", "gcam", "gshoot"].includes(m.t)) extra.current(m);
       if (m.t === "hi" && isArtist() && ink.current.key === st.current!.g.key && ink.current.s.length && (m.ik !== ink.current.key || m.ic !== ink.current.s.length)) net.current?.send({ t: "ink", o: "all", key: ink.current.key, s: ink.current.s });
     };
     (async () => {

@@ -1,7 +1,7 @@
 import { DARES, EMOJI, FILMS, IMPOSTER, KNOW, LIKELY, MATCH, PAIRS, SCRAMBLE, TRIVIA, TRUTHS, WHEEL, WORDS, WRONG, WYR, type Pack } from "./content";
 import { gameOf, NIGHT, type GameId } from "./games";
 
-export type Player = { id: string; name: string; tin: string; tz: number };
+export type Player = { id: string; name: string; tin: string; tz: number; wear?: string };
 export type Chat = { id: string; f: string; t: string };
 /** A run of games. `base` is everyone's score when it began, so only tonight's points count. */
 export type Night = { id: string; games: GameId[]; i: number; base: Record<string, number>; teams: Record<string, 0 | 1> | null; done: boolean };

@@ -15,3 +15,9 @@ Different places. Same chaos. Games, photobooth and hangout rooms for people who
 The person who makes a room runs the game, so they need to keep it open.
 
 `components/vendor` holds pieces from React Bits (MIT + Commons Clause) and Magic UI (MIT), with their licences.
+
+## Look and feel
+
+Colours are the Cotton Candy Arcade palette in `app/globals.css`. All props and stickers are original SVG drawings in `lib/props.ts`; game drawings are in `components/GameArt.tsx`; the "photographs" on the marketing parts are drawn tins in `components/Shot.tsx`, never real people. Floating things, cursor effects, page transitions and confetti live in `components/Fun.tsx` and switch off for people who ask for reduced motion.
+
+The picture editor is `components/Studio.tsx`. `lib/booth.ts` draws the photo part (filters, frames, papers, layouts) and `finish()` adds the stickers and words when exporting.

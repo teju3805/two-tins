@@ -16,3 +16,4 @@
 @media (max-width: 480px) { .st-top { flex-wrap: wrap; } .st-top h1 { order: 3; width: 100%; text-align: center; display: none; } }
 @media (prefers-reduced-motion: reduce) { .print.wet, .print.wet > canvas { animation: none; } }
 @media (max-width: 1080px) { .st-mat { position: sticky; top: 58px; z-index: 6; } .print { width: min(100%, calc(38svh * var(--ar))); } }
+@media (max-width: 760px) { body:has(.studio) .nav, body:has(.studio) .extras { display: none; } .boothpage:has(.studio), .boothlike:has(.studio) { padding-top: 10px; padding-bottom: 30px; } .st-mat { top: 6px; padding: 18px 10px 62px; border-radius: 20px; } .st-mat::after { inset: 8px; } .drawer { max-height: 290px; } }

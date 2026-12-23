@@ -6,7 +6,7 @@
 :root { --page: #FDF6EE; --card: #FFFCF7; --ink: #302B3D; --soft: #655D78; --deep: #6656A3; --deeper: #4C3E82; --sage: #C8E8C5; --sky: #B9D8FF; --lav: #D9D1F2; --butter: #FFE09A; --blush: #F7B8D0; --clay: #E0628F; --bad: #A32C58; --big: "Bagel Fat One", "Arial Black", sans-serif; --r: 20px; }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; background: var(--page); }
-body { font: 500 1.0625rem/1.55 "Hanken Grotesk Variable", system-ui, sans-serif; color: var(--ink); overflow-x: clip; }
+body { font: 500 1.0625rem/1.55 "Hanken Grotesk Variable", system-ui, sans-serif; color: var(--ink); overflow-x: clip; min-height: 100svh; }
 h1, h2 { font-family: var(--big); font-weight: 400; line-height: 1.02; text-wrap: balance; } h1 { font-size: clamp(2.3rem, 6vw, 4rem); } h2 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); } h3 { font-size: 1.05rem; margin-top: 8px; }
 p { text-wrap: pretty; } a { color: inherit; text-underline-offset: 3px; } img { max-width: 100%; display: block; }
 button, input, select, textarea { font: inherit; color: inherit; } button { cursor: pointer; border: 0; background: none; touch-action: manipulation; } button:disabled { cursor: default; }

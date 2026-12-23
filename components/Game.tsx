@@ -5,8 +5,9 @@ import { WHEEL } from "@/lib/content";
 import { norm } from "@/lib/engine";
 import { gameOf } from "@/lib/games";
 import { type Room } from "@/lib/useRoom";
-import { track } from "@/lib/store";
+import { logGame, track } from "@/lib/store";
 import { twang } from "./Thread";
+import { party } from "./Fun";
 import { Pad, PENS } from "./Pad";
 import { GroupPhoto } from "./GroupPhoto";
 import { LaneGame, PairsGame, Scene } from "./MoreGames";
@@ -30,7 +31,7 @@ function Say({ onSay, label, max = 40, btn = "Send" }: { onSay: (t: string) => s
 
 export function GameView({ room }: { room: Room }) {
   const s = room.state!, g = s.g, G = gameOf(s.game!);
-  useOnce(!!g.over, () => { track("played"); if (new Date().getHours() < 4) track("night"); if (g.best.includes(room.id)) { track("won"); if (s.game === "trivia") track("trivia"); if (s.game === "brain") track("duo"); } [262, 330, 392].forEach((h, i) => setTimeout(() => twang(h), i * 130)); });
+  useOnce(!!g.over, () => { track("played"); logGame(s.game!, g.best.includes(room.id)); if (new Date().getHours() < 4) track("night"); if (g.best.includes(room.id)) { track("won"); if (s.game === "trivia") track("trivia"); if (s.game === "brain") track("duo"); } if (g.best.includes(room.id)) party(); [262, 330, 392].forEach((h, i) => setTimeout(() => twang(h), i * 130)); });
   const again = () => room.act({ k: "game", g: s.game });
   if (g.over) {
     const mine = g.best.includes(room.id), who = g.best.map((i: string) => (i === room.id ? "you" : room.nameOf(i)));
@@ -42,14 +43,14 @@ export function GameView({ room }: { room: Room }) {
       <Score room={room} sc={g.sc} best={g.best} />
       {s.night ? <><h3>The night so far</h3><Standings room={room} /><div className="foot"><button className="btn" onClick={() => room.act({ k: "nightgo" })}>{s.night.i + 1 >= s.night.games.length ? "Crown the winner" : `Next: ${gameOf(s.night.games[s.night.i + 1])?.name}`}</button></div></> : <div className="foot"><button className="btn" onClick={again}>Play again</button><button className="btn quiet" onClick={() => room.act({ k: "home" })}>Pick another game</button></div>}</section>;
   }
-  const body: Record<string, () => ReactNode> = { ttt: () => <Board room={room} />, c4: () => <Board room={room} />, rps: () => <Rps room={room} />, wyr: () => <Poll room={room} />, know: () => <Poll room={room} />, likely: () => <Poll room={room} />, match: () => <Poll room={room} />, trivia: () => <Poll room={room} />, emoji: () => <Race room={room} />, scramble: () => <Race room={room} />, maths: () => <Race room={room} />, wrong: () => <Wrong room={room} />, meme: () => <Wrong room={room} />, film: () => <Race room={room} />, pairs: () => <><PairsGame room={room} /><Score room={room} sc={g.sc} /></>, lane: () => <Lane room={room} />, imposter: () => <Imposter room={room} />, draw: () => <Draw room={room} />, brain: () => <Brain room={room} />, tod: () => <Tod room={room} />, wheel: () => <Wheel room={room} />, story: () => <Story room={room} />, photo: () => <GroupPhoto room={room} /> };
+  const body: Record<string, () => ReactNode> = { ttt: () => <Board room={room} />, c4: () => <Board room={room} />, rps: () => <Rps room={room} />, wyr: () => <Poll room={room} />, know: () => <Poll room={room} />, likely: () => <Poll room={room} />, match: () => <Poll room={room} />, trivia: () => <Poll room={room} />, emoji: () => <Race room={room} />, scramble: () => <Race room={room} />, maths: () => <Race room={room} />, wrong: () => <Wrong room={room} />, meme: () => <Wrong room={room} />, film: () => <Race room={room} />, pairs: () => <><PairsGame room={room} /><Score room={room} sc={g.sc} /></>, lane: () => <Lane room={room} />, imposter: () => <Imposter room={room} />, draw: () => <Draw room={room} />, brain: () => <Brain room={room} />, tod: () => <Tod room={room} />, wheel: () => <Wheel room={room} />, story: () => <Story room={room} />, photo: () => <GroupPhoto room={room} g={g} act={room.act} /> };
   return <div className={"game g-" + s.game}>{s.night && <NightBar room={room} />}<header className="ghead"><h1>{G?.name ?? "Group photo"}</h1><button className="link" onClick={() => room.act({ k: "home" })}>{s.game === "photo" ? "Done" : "End game"}</button></header>{body[s.game!]?.()}</div>;
 }
 export function Copy({ text }: { text: string }) { const [ok, set] = useState(false); return <button className="btn quiet" onClick={async () => { try { await navigator.clipboard.writeText(text); set(true); setTimeout(() => set(false), 1800); } catch { prompt("Copy this", text); } }}>{ok ? "Copied" : "Copy it"}</button>; }
 
 function Board({ room }: { room: Room }) {
   const s = room.state!, g = s.g, me = g.duo.indexOf(room.id), my = me === g.turn && !g.win, c4 = s.game === "c4", gone = !g.win && !room.on.includes(g.duo[g.turn]);
-  useOnce(!!g.win, () => { twang(g.win === me + 1 ? 392 : 165); if (me >= 0) { track("played"); if (g.win === me + 1) track("won"); } });
+  useOnce(!!g.win, () => { twang(g.win === me + 1 ? 392 : 165); if (me >= 0) { track("played"); logGame(s.game!, g.best.includes(room.id)); if (g.win === me + 1) track("won"); } });
   const put = (i: number) => { twang(240 + i * 6); room.act({ k: "cell", i }); }, who = (k: number) => (g.duo[k] === room.id ? "You" : room.nameOf(g.duo[k]));
   return <section>
     <div className="vs">{[0, 1].map((k) => <div key={k} className={"p" + (k + 1) + (g.turn === k && !g.win ? " on" : "")}><i>{c4 ? "" : k ? "O" : "X"}</i><span>{who(k)}</span><b>{g.tally[g.duo[k]] ?? 0}</b></div>)}</div>

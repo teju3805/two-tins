@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Tin, TINS } from "@/components/Tin";
-import { RoomView, THEMES } from "@/components/Room";
+import { RoomView } from "@/components/Room";
+import { Den, THEMES } from "@/components/Den";
+import { Wardrobe } from "@/components/Wardrobe";
+import { Floaties, Letters, Typed } from "@/components/Fun";
+import "./door.css";
 import { sb, useMe } from "@/lib/sb";
 import type { Profile } from "@/lib/useRoom";
 
@@ -32,18 +36,22 @@ export default function Play() {
     try { const p = JSON.parse(localStorage.getItem("tt:me") || "null"); if (p?.name) setMe(p); setPast(JSON.parse(localStorage.getItem("tt:rooms") || "[]")); if (p?.name && sessionStorage.getItem("tt:in") === clean(location.hash)) setReady(true); } catch {}
     return () => removeEventListener("hashchange", read);
   }, []);
-  useEffect(() => { if (!prof) return; setMe({ name: prof.name, tin: prof.tin }); sb.from("room_invites").select("id,code,room,sender:profiles!room_invites_sender_fkey(name)").eq("recipient", prof.id).order("created_at", { ascending: false }).limit(5).then(({ data }) => setInv((data as any) ?? [])); }, [prof]);
+  useEffect(() => { if (!prof) return; setMe((m) => ({ ...m, name: prof.name, tin: prof.tin })); sb.from("room_invites").select("id,code,room,sender:profiles!room_invites_sender_fkey(name)").eq("recipient", prof.id).order("created_at", { ascending: false }).limit(5).then(({ data }) => setInv((data as any) ?? [])); }, [prof]);
   if (hash === null) return <main className="door" />;
   if (ready && hash) return <RoomView key={hash} code={hash} me={me} leave={() => { sessionStorage.removeItem("tt:in"); location.href = "/play"; }} />;
   const enter = (to: string | null) => {
     const name = me.name.trim().slice(0, 16); if (!name) { setErr("Type a name so they know it's you."); scrollTo({ top: 0, behavior: "smooth" }); return; }
     const c = to ?? makeCode(); if (c.length !== 10) { setErr("Room codes have 10 letters and numbers. Check it and try again."); return; }
     if (!to) localStorage.setItem("tt:host:" + c, JSON.stringify({ name: room.trim().slice(0, 28) || ROOMS[0], theme }));
-    const p = { name, tin: me.tin }; localStorage.setItem("tt:me", JSON.stringify(p)); sessionStorage.setItem("tt:in", c); history.replaceState(null, "", "#" + c); setHash(c); setMe(p); setReady(true); scrollTo(0, 0);
+    const p = { name, tin: me.tin, wear: me.wear ?? "" }; localStorage.setItem("tt:me", JSON.stringify(p)); sessionStorage.setItem("tt:in", c); history.replaceState(null, "", "#" + c); setHash(c); setMe(p); setReady(true); scrollTo(0, 0);
   };
-  return <main className="door page">
-    <section className="who"><Can tin={me.tin} /><h1>{hash ? "Someone's on the other end." : "Hangout"}</h1>
+  return <main className={"door page" + (hash ? " joining" : "")}>
+    <Floaties bits={[{ id: "cloud", x: "4%", y: "11%", w: 130, d: 1.2, phone: true, c: "dc1" }, { id: "cloud", x: "82%", y: "6%", w: 90, d: 0.7 }, { id: "fly", x: "93%", y: "34%", w: 56, d: 1.4 }, { id: "flower", x: "1%", y: "88%", w: 74, d: 0.5 }]} />
+    <header className="doorhead">{hash ? <Letters as="h1" text="Someone's on the other end." /> : <><Letters as="h1" text="Hangout" /><p className="typing"><Typed lines={["A little world for just your people.", "Paint the walls. Get a cat.", "The disco ball works, by the way.", "Kettle's on."]} /></p></>}</header>
+    {!hash && <section className="frontroom"><div className="roof" aria-hidden="true"><svg viewBox="0 0 800 150" preserveAspectRatio="none"><path d="M0 150 130 14h540l130 136z" fill="#8173B9" stroke="#302B3D" strokeWidth="6" vectorEffect="non-scaling-stroke" /></svg><span>{room || "Your room"}</span></div><div className="scene peek" style={{ "--wall": THEMES[theme].wall, "--floor": THEMES[theme].floor } as React.CSSProperties}><Den theme={theme} decor={["plant", "lamp", "lights", "cat", "rug", "photos", "arcade", "table", "beanbag", "disco"]} /><ul className="shelf"><li><div><Tin tin={me.tin} wear={me.wear} mood="grin" /></div><p><b>{me.name || "You"}</b><small>waiting for everyone</small></p></li></ul></div><i className="lawn" aria-hidden="true" /></section>}
+    <section className="who"><div className="canwrap"><Can tin={me.tin} /></div>
       <fieldset><legend className="sr">Tin colour</legend>{Object.entries(TINS).map(([k, t]) => <label key={k} style={{ "--c": t.hex } as React.CSSProperties}><input type="radio" name="tin" checked={me.tin === k} onChange={() => setMe({ ...me, tin: k })} /><span className="sr">{t.label}</span></label>)}</fieldset>
+      <Wardrobe wear={me.wear} set={(w) => setMe({ ...me, wear: w })} />
       <label className="field">Your name<input value={me.name} maxLength={16} autoComplete="given-name" onChange={(e) => { setMe({ ...me, name: e.target.value }); setErr(""); }} /></label>{err && <p className="err" role="alert">{err}</p>}
       {hash && <button className="btn wide" onClick={() => enter(hash)}>Join the room</button>}</section>
     {!hash && <section className="make">

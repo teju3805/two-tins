@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { toBlob as nodeToBlob } from "html-to-image";
 import { Tin, type Mood } from "./Tin";
 import { Thread, twang } from "./Thread";
 import { Icon } from "./Nav";
@@ -16,25 +15,33 @@ import { petNow } from "@/lib/engine";
 import { PetArt, PetBox } from "./Pet";
 import { NightEnd, NightSetup } from "./Night";
 import { OwnQuestions } from "./MoreGames";
+import { DECOR, Den, THEMES } from "./Den";
+import { CaptureMenu, type Call } from "./Capture";
+import { GroupPhoto } from "./GroupPhoto";
+import { GameArt } from "./GameArt";
+import { Studio } from "./Studio";
+import { ToAlbum } from "./ToAlbum";
 import { friends, sb, useMe, type Friend } from "@/lib/sb";
 
-export const THEMES: Record<string, { name: string; wall: string; floor: string }> = { morning: { name: "Morning", wall: "#FBE3EC", floor: "#C7D8CF" }, seaside: { name: "Seaside", wall: "#B9D8FF", floor: "#EADFC2" }, library: { name: "Library", wall: "#D9D1F2", floor: "#BDB4D2" }, bakery: { name: "Bakery", wall: "#FFE09A", floor: "#E2CFA0" }, blush: { name: "Sunset", wall: "#F7B8D0", floor: "#DDB8B2" }, night: { name: "Late night", wall: "#5B4F8C", floor: "#443A6B" } };
-const DECOR: Record<string, string> = { plant: "Plant", lamp: "Lamp", lights: "Fairy lights", cat: "Cat", rug: "Rug" };
 const POPS = ["❤️", "😂", "😮", "👏", "😴"];
 const localTime = (tz: number, t: number) => new Date(t + tz * 60000).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).toLowerCase();
 const skyOf = (tz: number, t: number) => { const h = new Date(t + tz * 60000).getUTCHours(); return h < 5 || h >= 20 ? "#3B3560" : h < 7 ? "#FBD0C0" : h < 17 ? "#B9D8FF" : "#FFC59A"; };
 type Pop = { k: number; f: string; e: string }; type Pic = { k: number; f: string; d: string; c: string };
 
 export function RoomView({ code, me, leave }: { code: string; me: Profile; leave: () => void }) {
-  const [pops, setPops] = useState<Pop[]>([]), [pics, setPics] = useState<Pic[]>([]), [now, setNow] = useState(Date.now()), [panel, setPanel] = useState<"" | "chat" | "room" | "invite">(""), [mute, setMute] = useState(false), [read, setRead] = useState(0), [snap, setSnap] = useState<{ blob: Blob; url: string } | null>(null), [snapErr, setSnapErr] = useState("");
+  const [pops, setPops] = useState<Pop[]>([]), [pics, setPics] = useState<Pic[]>([]), [now, setNow] = useState(Date.now()), [panel, setPanel] = useState<"" | "chat" | "room" | "invite">(""), [mute, setMute] = useState(false), [read, setRead] = useState(0), [snap, setSnap] = useState<{ blob: Blob; url: string } | null>(null), [call, setCall] = useState<Call | null>(null), [ring, setRing] = useState(""), callR = useRef<Call | null>(null); callR.current = call;
   const pop = useCallback((f: string, e: string) => { const k = Math.random(); setPops((l) => [...l.slice(-14), { k, f, e }]); setTimeout(() => setPops((l) => l.filter((x) => x.k !== k)), 1900); twang(196 + Math.random() * 120); }, []);
-  const room = useRoom(code, me, useCallback((m) => { if (m.t === "pop" && POPS.includes(m.e)) pop(m.f, m.e); if (m.t === "pic") dispatchEvent(new CustomEvent("tt:pic", { detail: m })); if (m.t === "img" && /^data:image\/jpeg;base64,/.test(m.d)) setPics((l) => [...l.slice(-19), { k: Date.now() + Math.random(), f: m.f, d: m.d, c: String(m.c ?? "").slice(0, 140) }]); }, [pop]));
-  const s = room.state, shot = useRef<HTMLDivElement>(null), wasUp = useRef(false); if (room.up) wasUp.current = true;
+  const roomR = useRef<Room | null>(null), room = useRoom(code, me, useCallback((m) => { if (m.t === "pop" && POPS.includes(m.e)) pop(m.f, m.e); const c = callR.current;
+    if (m.t === "gcall" && !c) setRing(m.f); if (m.t === "gjoin" && c?.cam[roomR.current!.id]) roomR.current!.send({ t: "gcam", v: c.cam[roomR.current!.id] }); if (m.t === "gcam" && ["on", "tin"].includes(m.v)) setCall((q) => q && { ...q, cam: { ...q.cam, [m.f]: m.v } }); if (m.t === "gshoot") setCall((q) => q && { ...q, shot: +m.n, at: +m.at });
+    if (m.t === "peek") dispatchEvent(new CustomEvent("tt:peek", { detail: m })); if (m.t === "pic") dispatchEvent(new CustomEvent("tt:pic", { detail: m })); if (m.t === "img" && /^data:image\/jpeg;base64,/.test(m.d)) setPics((l) => [...l.slice(-19), { k: Date.now() + Math.random(), f: m.f, d: m.d, c: String(m.c ?? "").slice(0, 140) }]); }, [pop]));
+  roomR.current = room; const s = room.state, shot = useRef<HTMLDivElement>(null), wasUp = useRef(false); if (room.up) wasUp.current = true;
   useEffect(() => { document.body.dataset.room = "1"; track("room"); setMute(!!localStorage.getItem("tt:mute")); const t = setInterval(() => setNow(Date.now()), 10000); return () => { delete document.body.dataset.room; clearInterval(t); }; }, []);
   useEffect(() => { if (!s) return; try { const l = JSON.parse(localStorage.getItem("tt:rooms") || "[]").filter((r: any) => r.code !== code); localStorage.setItem("tt:rooms", JSON.stringify([{ code, name: s.name, at: Date.now() }, ...l].slice(0, 6))); } catch {} }, [code, s?.name]); // eslint-disable-line
   const talk = (s?.chat.length ? s.chat.at(-1)!.id : "") + pics.length, total = (s?.chat.length ?? 0) + pics.length;
   useEffect(() => { if (panel === "chat") setRead(total); }, [panel, talk]); // eslint-disable-line
-  const capture = async () => { setSnapErr(""); try { const b = await nodeToBlob(shot.current!, { pixelRatio: 2, backgroundColor: "#FDF6EE", filter: (n) => !(n as HTMLElement).dataset?.skip }); if (!b) throw 0; setSnap({ blob: b, url: URL.createObjectURL(b) }); twang(440); } catch { setSnapErr("That didn't come out. Try once more."); } };
+  const openCall = (mine: boolean) => { setRing(""); setCall({ cam: {}, shot: 0, at: 0 }); room.send({ t: mine ? "gcall" : "gjoin" }); };
+  const callAct = (a: { k: string; v?: string }) => { const c = callR.current; if (!c) return; if (a.k === "cam") { setCall({ ...c, cam: { ...c.cam, [room.id]: a.v! } }); room.send({ t: "gcam", v: a.v }); } if (a.k === "shoot") { const n = c.shot + 1, at = room.now() + 4000; setCall({ ...c, shot: n, at }); room.send({ t: "gshoot", n, at }); } };
+  const share = async (b: Blob, c: string) => { const d = small(await fromFile(b), 900, 0.6); room.send({ t: "img", d, c }); setPics((l) => [...l, { k: Date.now(), f: room.id, d, c }]); };
 
   if (room.full) return <Shell leave={leave}><section className="panel"><h2>This room is full.</h2><p>Rooms hold ten people. Someone has to leave first, or you can make another.</p><a className="btn" href="/play">Go to Hangout</a></section></Shell>;
   if (!s) return <Shell leave={leave}><section className="panel"><h2>Following the string.</h2><p role="status">{room.up ? "Waiting for the person who made this room. They need to have it open, so give them a nudge." : "Getting you connected. If this takes a while, check your internet."}</p></section></Shell>;
@@ -43,9 +50,9 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
     <div className={"room" + (s.game ? " playing" : "")}>
       <div ref={shot} className="cap">
         <header className={"scene t-" + s.theme} style={{ "--wall": THEMES[s.theme]?.wall, "--floor": THEMES[s.theme]?.floor } as React.CSSProperties}>
-          <Decor decor={s.decor} sky={skyOf(-new Date().getTimezoneOffset(), now)} />
+          <Den theme={s.theme} decor={s.decor} sky={skyOf(-new Date().getTimezoneOffset(), now)} pics={pics.slice(-4).reverse().map((p) => p.d)} />
           <div className="bar"><button data-skip onClick={leave}>Leave</button><b>{s.name}</b><button data-skip aria-pressed={!mute} onClick={() => { const m = !mute; setMute(m); if (m) localStorage.setItem("tt:mute", "1"); else { localStorage.removeItem("tt:mute"); twang(330); } }}>Sound {mute ? "off" : "on"}</button></div>
-          <ul className="shelf">{s.p.map((p, i) => { const here = room.on.includes(p.id); return <motion.li layout key={p.id} className={here ? "" : "gone"}><div><Tin tin={p.tin} mood={here ? moodOf(s, p.id) : "sleep"} knot={i === 0 && s.p.length > 1 ? "r" : i > 0 && i === s.p.length - 1 ? "l" : undefined} /><AnimatePresence>{pops.filter((x) => x.f === p.id).map((x) => <motion.span key={x.k} className="pop" initial={{ y: 0, scale: 0.4, opacity: 1 }} animate={{ y: -80, scale: 1.2, x: ((x.k * 60) % 60) - 30 }} exit={{ opacity: 0 }} transition={{ duration: 1.4, ease: "easeOut" }}>{x.e}</motion.span>)}</AnimatePresence></div><p><b>{p.name}</b><small>{localTime(p.tz, now)}</small></p></motion.li>; })}</ul>
+          <ul className="shelf">{s.p.map((p, i) => { const here = room.on.includes(p.id); return <motion.li layout key={p.id} className={here ? "" : "gone"}><div><Tin tin={p.tin} wear={typeof p.wear === "string" ? p.wear.slice(0, 40) : ""} mood={here ? moodOf(s, p.id) : "sleep"} knot={i === 0 && s.p.length > 1 ? "r" : i > 0 && i === s.p.length - 1 ? "l" : undefined} /><AnimatePresence>{pops.filter((x) => x.f === p.id).map((x) => <motion.span key={x.k} className="pop" initial={{ y: 0, scale: 0.4, opacity: 1 }} animate={{ y: -80, scale: 1.2, x: ((x.k * 60) % 60) - 30 }} exit={{ opacity: 0 }} transition={{ duration: 1.4, ease: "easeOut" }}>{x.e}</motion.span>)}</AnimatePresence></div><p><b>{p.name}</b><small>{localTime(p.tz, now)}</small></p></motion.li>; })}</ul>
           {s.pet && <button className="petspot" data-pet aria-label={`Look after ${s.pet.name}`} onClick={() => setPanel("room")}><PetArt kind={s.pet.kind} hat={s.pet.hat} sad={petNow(s.pet, now).food < 25} hop={s.pet.xp} /></button>}
           {s.p.length > 1 && <Thread sag={1.06} drop={34} slack={alone} />}
         </header>
@@ -55,10 +62,12 @@ export function RoomView({ code, me, leave }: { code: string; me: Profile; leave
           {s.game ? <GameView key={s.game + (s.g.over ? "x" : "")} room={room} /> : s.night?.done ? <NightEnd room={room} /> : alone && s.p.length < 2 ? <Invite link={link} code={code} name={me.name} room={s.name} /> : <Lobby room={room} link={link} />}
         </main>
       </div>
-      <div className="dock" role="toolbar" aria-label="Room">{POPS.map((e) => <motion.button key={e} whileTap={{ scale: 1.5, y: -8 }} aria-label={`Send ${e}`} onClick={() => { pop(room.id, e); room.send({ t: "pop", e }); }}>{e}</motion.button>)}<i /><button className="d" aria-label="Capture this moment" onClick={capture}><Icon n="photo" /></button><button className="d" aria-expanded={panel === "chat"} onClick={() => setPanel(panel === "chat" ? "" : "chat")}>Chat{unread > 0 && panel !== "chat" && <b className="badge">{unread}</b>}</button><button className="d" aria-expanded={panel === "room"} onClick={() => setPanel(panel === "room" ? "" : "room")}>Room</button></div>
-      {snapErr && <p className="err toast" role="alert">{snapErr}</p>}
+      <div className="dock" role="toolbar" aria-label="Room">{POPS.map((e) => <motion.button key={e} whileTap={{ scale: 1.5, y: -8 }} aria-label={`Send ${e}`} onClick={() => { pop(room.id, e); room.send({ t: "pop", e }); }}>{e}</motion.button>)}<i /><button className="d" aria-expanded={panel === "chat"} onClick={() => setPanel(panel === "chat" ? "" : "chat")}>Chat{unread > 0 && panel !== "chat" && <b className="badge">{unread}</b>}</button><button className="d" aria-expanded={panel === "room"} onClick={() => setPanel(panel === "room" ? "" : "room")}>Room</button></div>
+      <CaptureMenu room={room} shot={shot} done={(b) => setSnap({ blob: b, url: URL.createObjectURL(b) })} group={() => openCall(true)} busy={!!call || s.game === "photo"} />
+      {ring && !call && s.game !== "photo" && <motion.div className="ring" role="alert" initial={{ y: -80 }} animate={{ y: 0 }}><p><b>{room.nameOf(ring)}</b> wants a group photo. Your camera stays off unless you turn it on.</p><button className="btn small" onClick={() => openCall(false)}>Join in</button><button className="link" onClick={() => setRing("")}>Not now</button></motion.div>}
+      {call && <div className="over-sheet" role="dialog" aria-label="Group photo"><div><button className="x" aria-label="Back to the game" onClick={() => setCall(null)}>×</button><h2>Group photo</h2><GroupPhoto room={room} g={call} act={callAct} share={share} /></div></div>}
       <AnimatePresence>{panel && <motion.aside className="side" key={panel} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}><button className="x" aria-label="Close" onClick={() => setPanel("")}>×</button>{panel === "chat" ? <ChatBox room={room} pics={pics} /> : <Settings room={room} link={link} code={code} me={me.name} />}</motion.aside>}</AnimatePresence>
-      {snap && <Snap snap={snap} close={() => { URL.revokeObjectURL(snap.url); setSnap(null); }} share={async (c) => { const d = small(await fromFile(snap.blob), 900, 0.6); room.send({ t: "img", d, c }); setPics((l) => [...l, { k: Date.now(), f: room.id, d, c }]); }} />}
+      {snap && <Snap snap={snap} close={() => { URL.revokeObjectURL(snap.url); setSnap(null); }} share={share} />}
     </div>
   );
 }
@@ -67,15 +76,6 @@ function moodOf(s: State, id: string): Mood {
   const g = s.g; if (!s.game || !g) return "smile"; if (g.over) return g.best.includes(id) ? "grin" : "smile";
   if (g.show && g.gain) return g.gain[id] ? "grin" : g.m === "wyr" || g.m === "likely" ? "smile" : "oops"; if (g.win && g.duo) return g.duo[g.win - 1] === id ? "grin" : g.duo.includes(id) ? "oops" : "smile";
   if (g.ans) return g.ans[id] === undefined ? "think" : "smile"; if (g.duo && g.turn !== undefined) return g.duo[g.turn] === id ? "think" : "smile"; return "smile";
-}
-function Decor({ decor, sky }: { decor: string[]; sky: string }) {
-  const has = (d: string) => decor.includes(d);
-  return <svg className="decor" viewBox="0 0 1000 300" aria-hidden="true"><rect x="-1000" y="232" width="3000" height="80" fill="var(--floor)" /><g transform="translate(430 34)"><rect width="140" height="112" rx="10" fill="#FFFEFB" /><rect x="9" y="9" width="122" height="94" rx="4" fill={sky} /><circle cx="96" cy="38" r="14" fill="#FFF0C4" /><path d="M9 84c26-22 46-8 62-18s40 0 60-8v45H9z" fill="#9BD3A0" opacity=".7" /><path d="M70 9v94M9 56h122" stroke="#FFFEFB" strokeWidth="6" /></g>
-    {has("lights") && <g><path d="M-200 14C0 70 160 10 300 40s240 24 400-4 240 40 500-10" fill="none" stroke="#302B3D" strokeWidth="2" opacity=".5" />{Array.from({ length: 22 }, (_, i) => <circle key={i} className="bulb" style={{ animationDelay: `${(i % 5) * 0.7}s` }} cx={-60 + i * 52} cy={34 + Math.sin(i * 1.1) * 9} r="6" fill={["#FFE09A", "#F7B8D0", "#B9D8FF"][i % 3]} />)}</g>}
-    {has("plant") && <g transform="translate(330 150)"><path d="M30 62C4 40 2 14 10 0c14 10 22 30 20 62zm0 0C34 26 48 8 66 4c2 20-12 44-36 58zm0 0C16 50-6 48-16 54c8 14 26 18 46 8z" fill="#6DBB79" /><path d="M8 60h46l-6 36H14z" fill="#CF9A83" /></g>}
-    {has("lamp") && <g transform="translate(630 96)"><path d="M10 0h50l16 44H-6z" fill="#FFE09A" /><path d="M35 44v104M12 150h46" stroke="#302B3D" strokeWidth="5" strokeLinecap="round" /><path d="M-6 44h82l60 104H-66z" fill="#FFF0C4" opacity=".25" /></g>}
-    {has("rug") && <ellipse cx="500" cy="270" rx="330" ry="24" fill="#FFFEFB" opacity=".55" />}
-    {has("cat") && <g transform="translate(722 196)"><path d="M10 52c-8-30 6-42 26-42s38 14 34 42z" fill="#6B7F88" /><path d="M0 22 4 2l12 10h10L38 2l4 20c0 14-10 20-21 20S0 36 0 22z" fill="#7D929B" /><path d="M12 22q4 4 8 0M24 22q4 4 8 0" stroke="#231F2E" strokeWidth="2.500" fill="none" strokeLinecap="round" /><path className="tail" d="M70 50c24 0 22-24 10-26" stroke="#6B7F88" strokeWidth="9" fill="none" strokeLinecap="round" /></g>}</svg>;
 }
 export function Share({ link, name }: { link: string; name: string }) {
   const [ok, setOk] = useState(false);
@@ -90,15 +90,16 @@ function FriendInvites({ code, room }: { code: string; room: string }) {
 const Invite = ({ link, code, name, room }: { link: string; code: string; name: string; room: string }) => <section className="panel"><h2>Now get the others.</h2><p>Send this link to your people. Keep this page open so they can get in.</p><Share link={link} name={name} /><p className="code">Or they can type the code <b>{code}</b></p><FriendInvites code={code} room={room} /></section>;
 
 function Lobby({ room, link }: { room: Room; link: string }) {
-  const s = room.state!, n = room.on.length, [cat, setCat] = useState<Cat>("Quick play"), [mix, setMix] = useState(""), [night, setNight] = useState(false);
+  const s = room.state!, n = room.on.length, [cat, setCat] = useState<Cat>("Quick play"), [mix, setMix] = useState(""), [night, setNight] = useState(false), [want, setWant] = useState(""); useEffect(() => { setWant(sessionStorage.getItem("tt:want") ?? ""); }, []); const W = GAMES.find((g) => g.id === want), drop = () => { sessionStorage.removeItem("tt:want"); setWant(""); };
   const play = (g: string) => { twang(294); room.act({ k: "game", g }); }, can = GAMES.filter((g) => n >= g.min && n <= g.max && !["wheel", "lane"].includes(g.id));
   const surprise = () => { if (mix) return; let i = 0; const t = setInterval(() => { const g = can[Math.floor(Math.random() * can.length)]; setMix(g.name); twang(200 + i * 14); if (++i > 14) { clearInterval(t); setTimeout(() => { setMix(""); play(g.id); }, 600); } }, 90); };
   if (night) return <NightSetup room={room} close={() => setNight(false)} />;
   return <section className="lobby">{s.night && !s.night.done && <p className="note">Game Night is paused. <button className="btn small" onClick={() => room.act({ k: "nightgo" })}>Carry on</button> <button className="link" onClick={() => room.act({ k: "nightend" })}>Call it off</button></p>}
+    {W && <div className="wanted"><GameArt id={W.id} /><p><b>{W.name}</b> {n < W.min ? `needs ${W.min} people. It's ready when they arrive.` : n > W.max ? `is only for ${W.max}.` : "is loaded and ready."}</p><button className="btn small butter" disabled={n < W.min || n > W.max} onClick={() => { drop(); play(W.id); }}>Play it</button><button className="link" onClick={drop}>Never mind</button></div>}
     <div className="row wrap"><h1>What are we doing?</h1><div className="seg" role="radiogroup" aria-label="Questions for">{(["friends", "couples"] as Pack[]).map((p) => <button key={p} role="radio" aria-checked={s.pack === p} onClick={() => room.act({ k: "room", pack: p })}>{p === "friends" ? "Friends" : "Couple"}</button>)}</div></div>
     <div className="big2"><button className="surprise" disabled={n < 2} onClick={surprise}><b>{mix || "Surprise me"}</b><span>{mix ? "Shuffling" : "Let the room choose"}</span></button><button className="shoot" onClick={() => room.act({ k: "game", g: "photo" })}><Icon n="photo" /><b>Group photo</b><span>One picture, every city</span></button><button className="nightgo" disabled={n < 2} onClick={() => setNight(true)}><b>Game Night</b><span>Three to five games, one winner</span></button></div>
     <div className="cats" role="tablist">{CATS.map((c) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
-    <motion.div className="cards" key={cat} initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.05 } } }}>{GAMES.filter((g) => g.cat === cat).map((g) => { const ok = n >= g.min && n <= g.max; return <motion.button key={g.id} variants={{ h: { y: 14, opacity: 0 }, s: { y: 0, opacity: 1 } }} whileHover={ok ? { y: -4, rotate: -0.6 } : undefined} whileTap={{ scale: 0.97 }} disabled={!ok} className={"c-" + CATS.indexOf(g.cat)} onClick={() => play(g.id)}><b>{g.name}</b><span>{g.line}</span><small>{ok ? "Play" : n < g.min ? `Needs ${g.min} people` : `Only for ${g.max}`}</small></motion.button>; })}</motion.div>
+    <motion.div className="cards" key={cat} initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.05 } } }}>{GAMES.filter((g) => g.cat === cat).map((g) => { const ok = n >= g.min && n <= g.max; return <motion.button key={g.id} variants={{ h: { y: 14, opacity: 0 }, s: { y: 0, opacity: 1 } }} whileHover={ok ? { y: -4, rotate: -0.6 } : undefined} whileTap={{ scale: 0.97 }} disabled={!ok} className={"c-" + CATS.indexOf(g.cat)} onClick={() => play(g.id)}><GameArt id={g.id} /><b>{g.name}</b><span>{g.line}</span><small>{ok ? "Play" : n < g.min ? `Needs ${g.min} people` : `Only for ${g.max}`}</small></motion.button>; })}</motion.div>
     {Object.keys(s.pts).length > 0 && <div className="tonight"><h2>Tonight so far</h2><Score room={room} sc={s.pts} /><button className="link" onClick={() => room.act({ k: "zero" })}>Start the scores again</button></div>}
     <details><summary>Invite more people</summary><Share link={link} name={s.p.find((p) => p.id === room.id)?.name ?? "Someone"} /></details></section>;
 }
@@ -116,7 +117,8 @@ function Settings({ room, link, code, me }: { room: Room; link: string; code: st
     <h3>Invite</h3><Share link={link} name={me} /><p className="code">Room code <b>{code}</b></p><FriendInvites code={code} room={s.name} />
     {room.role === "host" && s.p.some((p) => p.id !== room.id && !room.on.includes(p.id)) && <><h3>Stepped away</h3><ul className="rows">{s.p.filter((p) => p.id !== room.id && !room.on.includes(p.id)).map((p) => <li key={p.id}><span>{p.name}</span><button className="btn small quiet" onClick={() => room.act({ k: "drop", id: p.id })}>Remove</button></li>)}</ul></>}</>;
 }
-function Snap({ snap, close, share }: { snap: { blob: Blob; url: string }; close: () => void; share: (c: string) => Promise<void> }) {
-  const [c, setC] = useState(""), [did, setDid] = useState<string[]>([]), dlg = useRef<HTMLDialogElement>(null); useEffect(() => { dlg.current?.showModal(); }, []);
-  return <dialog ref={dlg} className="snap" onClose={close}><h2>Got it.</h2><img src={snap.url} alt="Your capture" /><label className="field">Caption<input value={c} maxLength={140} onChange={(e) => setC(e.target.value)} /></label><div className="foot"><button className="btn" disabled={did.includes("s")} onClick={async () => { await savePhoto(snap.blob, "Game nights", c); setDid((d) => [...d, "s"]); }}>{did.includes("s") ? "Saved to Memories" : "Save to Memories"}</button><button className="btn quiet" disabled={did.includes("r")} onClick={async () => { await share(c); setDid((d) => [...d, "r"]); }}>{did.includes("r") ? "Shared" : "Share with the room"}</button><button className="btn quiet" onClick={() => download(snap.blob)}>Download</button></div><button className="link" onClick={() => dlg.current?.close()}>Close</button></dialog>;
+function Snap({ snap, close, share }: { snap: { blob: Blob; url: string }; close: () => void; share: (b: Blob, c: string) => Promise<void> }) {
+  const [c, setC] = useState(""), [did, setDid] = useState<string[]>([]), dlg = useRef<HTMLDialogElement>(null), [art, setArt] = useState<HTMLCanvasElement | null>(null); useEffect(() => { dlg.current?.showModal(); }, []);
+  if (art) return <div className="studio-over"><Studio mode="plain" shots={[art]} name="Decorate it" album="Game nights" fresh={false} close={close} closeText="Back to the room" share={share} /></div>;
+  return <dialog ref={dlg} className="snap" onClose={close}><h2>Got it.</h2><img src={snap.url} alt="Your capture" /><label className="field">Caption<input value={c} maxLength={140} onChange={(e) => setC(e.target.value)} /></label><div className="foot"><button className="btn" disabled={did.includes("s")} onClick={async () => { await savePhoto(snap.blob, "Game nights", c); setDid((d) => [...d, "s"]); }}>{did.includes("s") ? "Saved to Memories" : "Save to Memories"}</button><button className="btn quiet" disabled={did.includes("r")} onClick={async () => { await share(snap.blob, c); setDid((d) => [...d, "r"]); }}>{did.includes("r") ? "Shared" : "Share with the room"}</button><button className="btn quiet" onClick={() => download(snap.blob)}>Download</button><button className="btn pink" onClick={async () => setArt(await fromFile(snap.blob))}>Decorate it</button></div><ToAlbum get={async () => snap.blob} caption={c} /><button className="link" onClick={() => dlg.current?.close()}>Close</button></dialog>;
 }

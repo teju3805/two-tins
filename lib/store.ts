@@ -28,3 +28,14 @@ const POOL: { t: string; e: Ev; n: number }[] = [{ t: "Finish two games", e: "pl
 /** Three challenges a day, the same ones for everybody. */
 export function daily() { const d = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5), out: typeof POOL = []; for (let i = 0; out.length < 3; i++) { const c = POOL[(d * 7 + i * 4 + (i >> 2)) % POOL.length]; if (!out.some((x) => x.e === c.e)) out.push(c); } return out; }
 export const BADGES: { t: string; d: string; e: Ev; n: number }[] = [{ t: "First game together", d: "Finish a game", e: "played", n: 1 }, { t: "Chaos champion", d: "Win 10 games", e: "won", n: 10 }, { t: "Trivia master", d: "Win 3 trivia battles", e: "trivia", n: 3 }, { t: "Photo addict", d: "Save 25 pictures", e: "photo", n: 25 }, { t: "Night owl", d: "Finish a game after midnight", e: "night", n: 1 }, { t: "Unbeatable duo", d: "Match in Same Brain 5 times", e: "duo", n: 5 }, { t: "Say cheese", d: "Take a group photo", e: "group", n: 1 }, { t: "100 games played", d: "Finish 100 games", e: "played", n: 100 }];
+
+/** Every game finished on this device, newest first. */
+export type Played = { g: string; at: number; won: boolean };
+const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch { return d; } };
+export const played = () => read<Played[]>("tt:log", []);
+export const logGame = (g: string, won: boolean) => localStorage.setItem("tt:log", JSON.stringify([{ g, won, at: Date.now() }, ...played()].slice(0, 200)));
+export const favs = () => read<string[]>("tt:favs", []);
+export const toggleFav = (g: string) => { const l = favs(), n = l.includes(g) ? l.filter((x) => x !== g) : [g, ...l]; localStorage.setItem("tt:favs", JSON.stringify(n)); return n; };
+export const today = () => dayOf();
+export type Me = { name: string; tin: string; wear?: string };
+export const whoami = () => read<Me>("tt:me", { name: "", tin: "mustard" });
